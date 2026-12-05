@@ -21493,6 +21493,7 @@ nm_convert(ignoreActiveConvertState := 0, forceBalloonConvert := 0){
 			BalloonStartTime:=nowUnix()
 			inactiveHoney:=0
 			nm_setStatus("Converting", "Balloon")
+			doneCount := 0
 			while((BalloonConvertTime := nowUnix()-BalloonStartTime)<600) { ;10 mins
 				loopTick := A_TickCount
 				nm_ConvertTrace("Balloon: loop tick start", loopTick)
@@ -21557,16 +21558,17 @@ nm_convert(ignoreActiveConvertState := 0, forceBalloonConvert := 0){
 					SendInput "{" SC_E " up}"
 				}
 				nm_ConvertTrace("Balloon: makehoney check", loopTick)
-				if ((Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 0)
-					|| nm_BalloonBlessingSeen(pBMScreen)) {
-					Gdip_DisposeImage(pBMScreen)
+				blessing := nm_BalloonBlessingSeen(pBMScreen)
+				noE := (Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 0)
+				Gdip_DisposeImage(pBMScreen)
+				doneCount := (noE || blessing) ? doneCount + 1 : 0
+				if (doneCount >= 3) {
 					ballooncomplete:=1
 					nm_ConvertTrace("Balloon: complete detected", loopTick)
 					if nm_HandleStickerStackInterrupt(1, 0, 0)
 						return
 					break
 				}
-				Gdip_DisposeImage(pBMScreen)
 				nm_ConvertTrace("Balloon: image checks complete", loopTick)
 				Loop 10 {
 					Sleep 100
