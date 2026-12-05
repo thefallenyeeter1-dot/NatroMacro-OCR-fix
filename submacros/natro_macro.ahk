@@ -12652,17 +12652,17 @@ nm_HealthBar()
 
     return grey > 20
 }
-nm_ConfirmAtHive(tag := "hive_fail"){
+nm_ConfirmAtHive(tag := "hive_fail", tries := 1){
 	GetRobloxClientPos(), offsetY := GetYOffset()
-	Loop 25 {
+	Loop tries {
 		pBMScreen := Gdip_BitmapFromScreen(windowX+windowWidth//2-200 "|" windowY+offsetY "|400|125")
 		if ((Gdip_ImageSearch(pBMScreen, bitmaps["makehoney"], , , , , , 2, , 2) = 1) || (Gdip_ImageSearch(pBMScreen, bitmaps["colhey"], , , , , , 2, , 2) = 1)
 			|| nm_OCRFindPhrase(pBMScreen, ["makehoney", "collecthoney", "makinghoney", "collectpollen"], 2)){
 			Gdip_DisposeImage(pBMScreen)
 			return 1
 		}
-		if (A_Index < 25)
-			Gdip_DisposeImage(pBMScreen), Sleep(300)
+		if (A_Index < tries)
+			Gdip_DisposeImage(pBMScreen), Sleep(200)
 	}
 	static lastDump := Map()
 	if (A_TickCount - (lastDump.Has(tag) ? lastDump[tag] : -60001) > 60000) {
