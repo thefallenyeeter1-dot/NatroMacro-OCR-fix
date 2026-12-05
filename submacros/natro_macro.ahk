@@ -18931,6 +18931,7 @@ nm_convert(){
 			BalloonStartTime:=nowUnix()
 			inactiveHoney:=0
 			nm_setStatus("Converting", "Balloon")
+			doneCount := 0
 			while((BalloonConvertTime := nowUnix()-BalloonStartTime)<600) { ;10 mins
 				nm_AutoFieldBoost(currentField)
 				if(AFBuseGlitter || AFBuseBooster) {
@@ -18966,13 +18967,14 @@ nm_convert(){
 					Sleep 100
 					SendInput "{" SC_E " up}"
 				}
-				if ((Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 0)
-					|| nm_BalloonBlessingSeen(pBMScreen)) {
-					Gdip_DisposeImage(pBMScreen)
+				blessing := nm_BalloonBlessingSeen(pBMScreen)
+				noE := (Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 0)
+				Gdip_DisposeImage(pBMScreen)
+				doneCount := (noE || blessing) ? doneCount + 1 : 0
+				if (doneCount >= 3) {
 					ballooncomplete:=1
 					break
 				}
-				Gdip_DisposeImage(pBMScreen)
 				Sleep 1000
 			}
 			if(ballooncomplete){
