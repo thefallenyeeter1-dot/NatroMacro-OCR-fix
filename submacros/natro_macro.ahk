@@ -11526,7 +11526,6 @@ nm_testButton(*){
 		nm_CameraRotation(Dir, count) {
 			Static LR := 0, UD := 0, init := OnExit((*) => send("{" Rot%(LR > 0 ? "Left" : "Right")% " " Mod(Abs(LR), 8) "}{" Rot%(UD > 0 ? "Up" : "Down")% " " Abs(UD) "}"), -1)
 			send "{" Rot%Dir% " " count "}"
-			nm_WaitCameraStill()
 			Switch Dir,0 {
 				Case "Left": LR -= count
 				Case "Right": LR += count
@@ -18583,7 +18582,6 @@ nm_gather(pattern, index, patternsize:="M", reps:=1, facingcorner:=0){
 			nm_CameraRotation(Dir, count) {
 				Static LR := 0, UD := 0, init := OnExit((*) => send("{" Rot%(LR > 0 ? "Left" : "Right")% " " Mod(Abs(LR), 8) "}{" Rot%(UD > 0 ? "Up" : "Down")% " " Abs(UD) "}"), -1)
 				send "{" Rot%Dir% " " count "}"
-			nm_WaitCameraStill()
 				Switch Dir,0 {
 					Case "Left": LR -= count
 					Case "Right": LR += count
