@@ -591,6 +591,105 @@ nm_OCRGameLoaded(pBM) {
 	return nm_OCRFindPhrase(pBM, ["honey"], 1) && nm_OCRFindPhrase(pBM, ["pollen"], 1)
 }
 
+nm_OCRFindPhraseBox(pBM, phrases, allowed := 2, scale := 2) {
+	for invert in [0, 1] {
+		if !(result := nm_OCR_FromBitmap(pBM, scale, invert))
+			return 0
+		for line in result.Lines {
+			text := ""
+			for word in line.Words
+				text .= word.Text
+			n := nm_OCR_Norm(text)
+			matched := 0
+			for ph in phrases {
+				found := 0
+				if InStr(n, ph)
+					found := 1
+				else {
+					L := StrLen(ph)
+					if (StrLen(n) >= L - allowed)
+						Loop Max(1, StrLen(n) - L + 1)
+							if (nm_OCR_Distance(ph, SubStr(n, A_Index, L)) <= allowed) {
+								found := 1
+								break
+							}
+				}
+				if found {
+					matched := 1
+					break
+				}
+			}
+			if matched {
+				r := nm_OCR_WordsRect(line.Words)
+				return {x: r.x / scale, y: r.y / scale, w: r.w / scale, h: r.h / scale}
+			}
+		}
+	}
+	return 0
+}
+
+nm_PromptLearnedMatch(pBM, key) {
+	static pics := Map(), nextScan := 0
+	if (A_TickCount >= nextScan) {
+		nextScan := A_TickCount + 30000
+		for k, list in pics
+			for pp in list
+				Gdip_DisposeImage(pp)
+		pics := Map()
+		Loop Files A_WorkingDir "\settings\prompt_learned\*.png" {
+			if !RegExMatch(A_LoopFileName, "^(.+)_\d+\.png$", &m)
+				continue
+			if !(pT := Gdip_CreateBitmapFromFile(A_LoopFileFullPath))
+				continue
+			kk := m[1]
+			if !pics.Has(kk)
+				pics[kk] := []
+			pics[kk].Push(pT)
+		}
+	}
+	if !pics.Has(key)
+		return 0
+	w := Gdip_GetImageWidth(pBM), h := Gdip_GetImageHeight(pBM)
+	for pT in pics[key]
+		if (Gdip_ImageSearch(pBM, pT, , 0, 0, w, h, 50) = 1)
+			return 1
+	return 0
+}
+
+nm_PromptLearnSample(pBM, key, box) {
+	dir := A_WorkingDir "\settings\prompt_learned"
+	try DirCreate(dir)
+	w := Gdip_GetImageWidth(pBM), h := Gdip_GetImageHeight(pBM)
+	cx := Max(0, Round(box.x) - 2), cy := Max(0, Round(box.y) - 2)
+	cw := Min(w - cx, Round(box.w) + 4), ch := Min(h - cy, Round(box.h) + 4)
+	if (cw < 8 || ch < 6)
+		return
+	target := ""
+	Loop 4 {
+		cand := dir "\" key "_" A_Index ".png"
+		if !FileExist(cand) {
+			target := cand
+			break
+		}
+	}
+	if (target = "") {
+		files := []
+		Loop Files dir "\" key "_*.png"
+			files.Push({path: A_LoopFileFullPath, t: A_LoopFileTimeModified})
+		if !files.Length
+			return
+		oldest := files[1]
+		for f in files
+			if (f.t < oldest.t)
+				oldest := f
+		target := oldest.path
+	}
+	if (crop := Gdip_CloneBitmapArea(pBM, cx, cy, cw, ch)) {
+		Gdip_SaveBitmapToFile(crop, target)
+		Gdip_DisposeImage(crop)
+	}
+}
+
 nm_HasteLearnedMatch(pBMArea, x1, y1, x2, y2) {
 	static pics := Map(), nextScan := 0
 	if (A_TickCount >= nextScan) {
@@ -626,14 +725,23 @@ nm_HasteLearnedMatch(pBMArea, x1, y1, x2, y2) {
 }
 
 nm_OCRMakeHoney(pBM) {
+	if nm_PromptLearnedMatch(pBM, "makehoney")
+		return 1
 	w := Gdip_GetImageWidth(pBM), h := Gdip_GetImageHeight(pBM)
 	if (w > 400 || h > 120) {
 		pPart := Gdip_CloneBitmapArea(pBM, 0, 0, Min(400, w), Min(120, h))
-		r := nm_OCRFindPhrase(pPart, ["makehoney"], 1)
+		box := nm_OCRFindPhraseBox(pPart, ["makehoney"], 1)
+		if box
+			nm_PromptLearnSample(pPart, "makehoney", box)
 		Gdip_DisposeImage(pPart)
-		return r
+		return box ? 1 : 0
 	}
-	return nm_OCRFindPhrase(pBM, ["makehoney"], 1)
+	box := nm_OCRFindPhraseBox(pBM, ["makehoney"], 1)
+	if box {
+		nm_PromptLearnSample(pBM, "makehoney", box)
+		return 1
+	}
+	return 0
 }
 
 

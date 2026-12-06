@@ -12657,7 +12657,12 @@ nm_ConfirmAtHive(tag := "hive_fail", tries := 1){
 	Loop tries {
 		pBMScreen := Gdip_BitmapFromScreen(windowX+windowWidth//2-200 "|" windowY+offsetY "|400|125")
 		if ((Gdip_ImageSearch(pBMScreen, bitmaps["makehoney"], , , , , , 2, , 2) = 1) || (Gdip_ImageSearch(pBMScreen, bitmaps["colhey"], , , , , , 2, , 2) = 1)
-			|| nm_OCRFindPhrase(pBMScreen, ["makehoney", "collecthoney", "makinghoney", "collectpollen"], 2)){
+			|| nm_PromptLearnedMatch(pBMScreen, "hive")){
+			Gdip_DisposeImage(pBMScreen)
+			return 1
+		}
+		if (box := nm_OCRFindPhraseBox(pBMScreen, ["makehoney", "collecthoney", "makinghoney", "collectpollen"], 2)){
+			nm_PromptLearnSample(pBMScreen, "hive", box)
 			Gdip_DisposeImage(pBMScreen)
 			return 1
 		}
@@ -13037,7 +13042,17 @@ nm_gotoRamp(){
 	KeyWait "F14", "T60 L"
 	nm_endWalk()
 }
-nm_CannonPromptSeen(pBM) => (Gdip_ImageSearch(pBM, bitmaps["redcannon"], , , , , , 2, , 2) = 1) || nm_OCRFindPhrase(pBM, ["cannon"], 1)
+nm_CannonPromptSeen(pBM) {
+	if (Gdip_ImageSearch(pBM, bitmaps["redcannon"], , , , , , 2, , 2) = 1)
+		return 1
+	if nm_PromptLearnedMatch(pBM, "cannon")
+		return 1
+	if (box := nm_OCRFindPhraseBox(pBM, ["cannon"], 1)) {
+		nm_PromptLearnSample(pBM, "cannon", box)
+		return 1
+	}
+	return 0
+}
 
 nm_gotoCannon(){
 	global LeftKey, RightKey, FwdKey, BackKey, currentWalk, objective, SC_Space, bitmaps
@@ -13075,6 +13090,7 @@ nm_gotoCannon(){
 				break
 			}
 			Gdip_DisposeImage(pBMScreen)
+			Sleep 50
 			DllCall("GetSystemTimeAsFileTime","int64p",&n)
 		}
 		nm_endWalk()
@@ -13143,6 +13159,7 @@ nm_findHiveSlot(){
 				HiveConfirmed := 1
 				break
 			}
+			Sleep 100
 			DllCall("GetSystemTimeAsFileTime","int64p",&n)
 		}
 		SendInput "{" LeftKey " up}"
@@ -19932,6 +19949,7 @@ nm_searchForE(){
 			break
 		}
 		Gdip_DisposeImage(pBMScreen)
+		Sleep 50
 		DllCall("GetSystemTimeAsFileTime","int64p",&n)
 	}
 	nm_endWalk()
@@ -21855,10 +21873,16 @@ nm_PathVars(){
 		static lastOCR := 0
 		if (Gdip_ImageSearch(pBM, pBMCannon, , , , , , 2, , 2) = 1)
 			return 1
+		if nm_PromptLearnedMatch(pBM, "cannon")
+			return 1
 		if (A_TickCount - lastOCR < 400)
 			return 0
 		lastOCR := A_TickCount
-		return nm_OCRFindPhrase(pBM, ["cannon"], 1)
+		if (box := nm_OCRFindPhraseBox(pBM, ["cannon"], 1)) {
+			nm_PromptLearnSample(pBM, "cannon", box)
+			return 1
+		}
+		return 0
 	}
 
 	nm_gotoCannon() {
@@ -21889,6 +21913,7 @@ nm_PathVars(){
 					break
 				}
 				Gdip_DisposeImage(pBMScreen)
+				Sleep 50
 				DllCall("GetSystemTimeAsFileTime","int64p",&n)
 			}
 			Send "{" RightKey " up}"
