@@ -28,7 +28,7 @@ SetWorkingDir A_ScriptDir "\.."
 
 ; set version number
 fork_name := "Baddie Mon"
-version := "1.6.45"
+version := "1.6.46"
 
 bg_opacity := 0.6
 panel_alpha := 0x80
@@ -1568,7 +1568,8 @@ DetectHoney()
 		}
 	}
 
-	if current_honey && lastGood && !confirmed && ((current_honey > lastGood*2) || (current_honey < lastGood*0.5))
+	hardJump := current_honey && lastGood && ((current_honey > lastGood*20.0) || (current_honey < lastGood/20.0))
+	if current_honey && lastGood && ((current_honey > lastGood*2) || (current_honey < lastGood*0.5)) && (!confirmed || hardJump)
 	{
 		if pending && (current_honey <= pending*2) && (current_honey >= pending*0.5)
 			pending := 0 ; two minutes agree: it's real
