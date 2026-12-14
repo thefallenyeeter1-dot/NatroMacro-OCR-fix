@@ -674,8 +674,11 @@ nm_status(status)
 	if (DebugLogEnabled = 1)
 		try log := FileOpen("settings\debug_log.txt", "a-d"), log.WriteLine(StrReplace(status, "`n", " - ")), logsize := log.Length, log.Close()
 
+	if (state = "Warning")
+		nm_warningLog(status)
+
 	; send to discord
-	if (discordCheck = 1)
+	if (discordCheck = 1) && (state != "Warning")
 	{
 		; set colour based on state string
 		static colorIndex := 0, colors := [16711680, 16744192, 16776960, 65280, 255, 4915330, 9699539]
@@ -982,6 +985,11 @@ nm_command(command)
 					{
 						"name": "' commandPrefix 'debug",
 						"value": "uploads a debug report",
+						"inline": true
+					},
+					{
+						"name": "' commandPrefix 'logs",
+						"value": "uploads the macro warning log",
 						"inline": true
 					}]
 				}],
@@ -1310,6 +1318,13 @@ nm_command(command)
 
 		case "log":
 		discord.SendFile("settings\debug_log.txt", id)
+
+
+		case "logs":
+		if FileExist("settings\warning_log.txt")
+			discord.SendFile("settings\warning_log.txt", id)
+		else
+			discord.SendEmbed("No warnings logged yet.", 5066239, , , , id)
 
 
 		case "keep":
@@ -2593,6 +2608,16 @@ nm_TrimLog(size)
 	{
 		log := FileOpen("settings\debug_log.txt", "r-d"), log.Seek(-((log.Length < size) ? (f := log.Length) : size), 2), txt := log.Read(), log.Close()
 		log := FileOpen("settings\debug_log.txt", "w-d"), log.Write(SubStr(txt, f ? 1 : InStr(txt, "`n")+1)), logsize := log.Length, log.Close()
+	}
+}
+
+nm_warningLog(status)
+{
+	try
+	{
+		log := FileOpen("settings\warning_log.txt", "a-d"), log.WriteLine(StrReplace(status, "`n", " - ")), sz := log.Length, log.Close()
+		if (sz > 2000000)
+			log := FileOpen("settings\warning_log.txt", "r-d"), log.Seek(-1000000, 2), txt := log.Read(), log.Close(), log := FileOpen("settings\warning_log.txt", "w-d"), log.Write(SubStr(txt, InStr(txt, "`n")+1)), log.Close()
 	}
 }
 
