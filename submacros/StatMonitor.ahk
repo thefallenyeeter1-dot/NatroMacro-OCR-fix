@@ -28,7 +28,7 @@ SetWorkingDir A_ScriptDir "\.."
 
 ; set version number
 fork_name := "Baddie Mon"
-version := "1.6.46"
+version := "1.6.51"
 
 bg_opacity := 0.6
 panel_alpha := 0x80
@@ -158,6 +158,7 @@ if (ocr_enabled = 1)
 ; HONEY MONITORING
 ; honey_values format: (A_Min):value
 honey_values := Map()
+honey_current := 0
 ; honey_rate_values format: (A_Min):rate - the "(+X/sec)" rate BSS paints next to the counter, read directly and
 ; used to fill the honey/sec graph where the counter itself missed a minute (prevents the flat plateaus)
 honey_rate_values := Map()
@@ -1473,7 +1474,7 @@ BuffStackWords(pBMArea, reset := 0)
 ********************************************************************/
 DetectHoney()
 {
-	global honey_values, start_honey, start_time, ocr_language, honey_rate_values, honey_rate_read
+	global honey_values, start_honey, start_time, ocr_language, honey_rate_values, honey_rate_read, honey_current
 
 	; check roblox window exists
 	hwnd := GetRobloxHWND()
@@ -1568,7 +1569,7 @@ DetectHoney()
 		}
 	}
 
-	hardJump := current_honey && lastGood && ((current_honey > lastGood*20.0) || (current_honey < lastGood/20.0))
+	hardJump := current_honey && lastGood && ((current_honey > lastGood*4.0) || (current_honey < lastGood/4.0))
 	if current_honey && lastGood && ((current_honey > lastGood*2) || (current_honey < lastGood*0.5)) && (!confirmed || hardJump)
 	{
 		if pending && (current_honey <= pending*2) && (current_honey >= pending*0.5)
@@ -1592,7 +1593,7 @@ DetectHoney()
 		global honey_read_source, honey_read_digits, honey_read_strong, honey_read_feats, honey_read_guess
 		if (honey_read_source = "ocr") && honey_read_strong && (honey_read_digits = String(current_honey))
 			HoneyLearn(honey_read_digits, honey_read_feats, honey_read_guess)
-		lastGood := current_honey, pending := 0, lastGoodTick := A_TickCount
+		lastGood := current_honey, honey_current := current_honey, pending := 0, lastGoodTick := A_TickCount
 	}
 
 	; update honey values array and write values to ini
@@ -1803,6 +1804,45 @@ HoneyMaskRate(pBM, pBMc, w, h)
 	}
 }
 
+HoneyScaleRead(pImg, &probe, &passes)
+{
+	passes := 0
+	if !pImg
+		return ""
+	iw := Gdip_GetImageWidth(pImg), ih := Gdip_GetImageHeight(pImg)
+	if (iw < 1 || ih < 1)
+		return ""
+	pBoost := Gdip_CloneBitmapArea(pImg, 0, 0, iw, ih)
+	if ((fx := Gdip_CreateEffect(5, -80, 30)) && !InStr(fx, "err"))
+		Gdip_BitmapApplyEffect(pBoost, fx), Gdip_DisposeEffect(fx)
+	static swap := Map("o","0", "q","0", "i","1", "l","1", "|","1", "z","2", "a","4", "s","5", "b","8", "g","9", "t","7")
+	tally := Map()
+	for idx, z in [9, 8, 7, 6, 5, 4, 3, 2]
+	{
+		layer := Mod(idx, 2) ? pImg : pBoost
+		if !(hit := nm_OCR_FromBitmap(layer, z, 0))
+			continue
+		passes += 1
+		clean := ""
+		for ch in StrSplit(StrLower(hit.Text))
+			clean .= swap.Has(ch) ? swap[ch] : ch
+		num := RegExReplace(clean, "[^0-9]")
+		probe .= "s" z (layer = pBoost ? "b" : "") ": " StrReplace(hit.Text, "`n", " ") " = " (num = "" ? "-" : num) "`n"
+		if (StrLen(num) >= 4)
+			tally[num] := tally.Has(num) ? tally[num] + 1 : 1
+	}
+	Gdip_DisposeImage(pBoost)
+	pick := "", span := 0
+	for num, hits in tally
+	{
+		if (hits < 2)
+			continue
+		if (StrLen(num) > span) || ((StrLen(num) = span) && (StrCompare(num, pick) > 0))
+			pick := num, span := StrLen(num)
+	}
+	return pick
+}
+
 ReadHoneyCounter(winX, winY, winW, offsetY)
 {
 	; wide enough that the "Honey" label is inside even when the UI is drawn larger (display scaling)
@@ -1851,11 +1891,21 @@ ReadHoneyCounter(winX, winY, winW, offsetY)
 
 	; black-on-white versions: every pixel brighter than the threshold becomes black, the rest white. The
 	; counter is white text on a dark bar, and OCR reads clean black text on white far more reliably
+	readLog := "", nReads := 0, pDbgTight := 0
+	if (pTight := HoneyTightCrop(pBM, w, h))
+	{
+		best := HoneyScaleRead(pTight, &readLog, &nReads)
+		Gdip_DisposeImage(pTight)
+	}
+	else
+		best := HoneyScaleRead(pBMc, &readLog, &nReads)
+	strong := (best != "")
+	if (best = "")
+	{
 	variants := [[pBM, "plain", [2, 3, 4, 5], [0, 1]], [pBMc, "contrast", [2, 3, 4, 5], [0, 1]]]
 	for threshold in [0.55, 0.7, 0.85]
 		variants.Push([HoneyThreshold(pBM, threshold), "threshold " threshold, [3, 4], [0]])
-
-	reads := [], readSrc := [], readLog := "", done := 0, pDbgTight := 0
+	reads := [], readSrc := [], done := 0
 	; most reliable: a tight crop of just the number (found from the "Honey" label and the counter's yellow
 	; digits), cleaned up and read on a white background. The counter bar is see-through, so hive cells and
 	; their level numbers show behind the digits; the yellow filter removes them
@@ -1968,7 +2018,8 @@ ReadHoneyCounter(winX, winY, winW, offsetY)
 	for i, r in reads
 		if (r = best)
 			runs[readSrc[i]] := 1
-	strong := (best != "") && (runs.Count >= 2)
+	nReads := reads.Length, strong := (best != "") && (runs.Count >= 2)
+	}
 	if (auditPic != "")
 	{
 		Gdip_DisposeImage(pBM), Gdip_DisposeImage(pBMc)
@@ -1994,7 +2045,7 @@ ReadHoneyCounter(winX, winY, winW, offsetY)
 		DirCreate nm_OCR_RootDir() "\tools\OCR_debug"
 		if (FileExist(logPath) && FileGetSize(logPath) > 50000)
 			FileDelete logPath
-		FileAppend FormatTime(, "HH:mm:ss") "  " ((best != "") ? best : "no reading") "  (" reads.Length " readings" ((picNote != "") ? ", pictures: " picNote : "") ")`n", logPath
+		FileAppend FormatTime(, "HH:mm:ss") "  " ((best != "") ? best : "no reading") "  (" nReads " readings" ((picNote != "") ? ", pictures: " picNote : "") ")`n", logPath
 	}
 	; same garbage guard as the picture path: one digit repeated (e.g. 7777777777777) is never a real counter
 	if (best != "") && RegExMatch(best, "^(\d)\1{6,}$")
@@ -2823,7 +2874,7 @@ HoneyFromOCR(result, areaW)
 ********************************************************************************************************/
 SendHourlyReport()
 {
-	global pBM, regions, stat_regions, honey_values, honey_12h, backpack_values, buff_values, buff_colors, status_changes, start_time, start_honey, stats, latest_boost, latest_winds, graph_regions, version, natro_version, os_version, bitmaps, ocr_enabled, ocr_language, report_forced, honey_rate_values
+	global pBM, regions, stat_regions, honey_values, honey_12h, backpack_values, buff_values, buff_colors, status_changes, start_time, start_honey, stats, latest_boost, latest_winds, graph_regions, version, natro_version, os_version, bitmaps, ocr_enabled, ocr_language, report_forced, honey_rate_values, honey_current
 	static session_spent := 0, honey_average := 0, honey_earned := 0, convert_time := 0, gather_time := 0, other_time := 0, stats_old := [["Total Boss Kills",0],["Total Vic Kills",0],["Total Bug Kills",0],["Total Planters",0],["Quests Done",0],["Disconnects",0]]
 	; a ?hr report is a snapshot: remember the hour-to-hour values so it doesn't change what the next scheduled report compares against
 	if report_forced
@@ -3352,7 +3403,7 @@ SendHourlyReport()
 	Gdip_TextToGraphics(G, "SESSION", "s64 Center Bold cffffffff x" stat_regions["session"][1]+stat_regions["session"][3]//2 " y" stat_regions["session"][2]+4, "Segoe UI")
 
 	Gdip_TextToGraphics(G, "Current Honey", "s60 Right Bold ccfffffff x" stat_regions["session"][1]+stat_regions["session"][3]//2-40 " y" stat_regions["session"][2]+96, "Segoe UI")
-	Gdip_TextToGraphics(G, FormatNumber(current_honey), "s60 Left Bold cffffffff x" stat_regions["session"][1]+stat_regions["session"][3]//2+40 " y" stat_regions["session"][2]+96, "Segoe UI")
+	Gdip_TextToGraphics(G, FormatNumber(honey_current ? honey_current : current_honey), "s60 Left Bold cffffffff x" stat_regions["session"][1]+stat_regions["session"][3]//2+40 " y" stat_regions["session"][2]+96, "Segoe UI")
 
 	Gdip_TextToGraphics(G, "Session Honey", "s60 Right Bold ccfffffff x" stat_regions["session"][1]+stat_regions["session"][3]//2-40 " y" stat_regions["session"][2]+180, "Segoe UI")
 	Gdip_TextToGraphics(G, FormatNumber(session_total), "s60 Left Bold cffffffff x" stat_regions["session"][1]+stat_regions["session"][3]//2+40 " y" stat_regions["session"][2]+180, "Segoe UI")
