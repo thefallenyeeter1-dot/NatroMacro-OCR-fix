@@ -540,7 +540,7 @@ nm_OCRReadStack(pBM, x1, y1, x2, y2, maxVal := 10) {
 }
 
 
-nm_OCRFindPhrase(pBM, phrases, allowed := 2, scale := 2) {
+nm_OCRFindPhrase(pBM, phrases, allowed := 2, scale := 2, exclude := "") {
 	for invert in [0, 1]
 	{
 		if !(result := nm_OCR_FromBitmap(pBM, scale, invert))
@@ -551,6 +551,8 @@ nm_OCRFindPhrase(pBM, phrases, allowed := 2, scale := 2) {
 			for word in line.Words
 				text .= word.Text
 			n := nm_OCR_Norm(text)
+			if (exclude != "") && InStr(n, exclude)
+				continue
 			for ph in phrases
 			{
 				if InStr(n, ph)
@@ -567,14 +569,14 @@ nm_OCRFindPhrase(pBM, phrases, allowed := 2, scale := 2) {
 	return 0
 }
 
-nm_OCRFindPhraseIn(pBM, phrases, x, y, w, h, allowed := 1, scale := 2) {
+nm_OCRFindPhraseIn(pBM, phrases, x, y, w, h, allowed := 1, scale := 2, exclude := "") {
 	bw := Gdip_GetImageWidth(pBM), bh := Gdip_GetImageHeight(pBM)
 	x := Max(0, Round(x)), y := Max(0, Round(y))
 	w := Min(w ? Round(w) : bw, bw - x), h := Min(h ? Round(h) : bh, bh - y)
 	if (w < 4 || h < 4)
 		return 0
 	pPart := Gdip_CloneBitmapArea(pBM, x, y, w, h)
-	r := nm_OCRFindPhrase(pPart, phrases, allowed, scale)
+	r := nm_OCRFindPhrase(pPart, phrases, allowed, scale, exclude)
 	Gdip_DisposeImage(pPart)
 	return r
 }
