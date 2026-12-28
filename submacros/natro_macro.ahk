@@ -19673,7 +19673,7 @@ nm_BalloonBlessingSeen(pBMScreen) {
 	if (A_TickCount - lastOCR < 1500)
 		return 0
 	lastOCR := A_TickCount
-	return nm_OCRFindPhraseIn(pBMScreen, ["blessing"], x1, y1, 0, 0, 1)
+	return nm_OCRFindPhraseIn(pBMScreen, ["blessing"], x1, y1, 0, 0, 1, 2, "honeyday")
 }
 ; "Keep" button of the amulet prompt; pos = "x,y" of the button in pBMScreen
 nm_KeepButtonSeen(pBMScreen, &pos) {
