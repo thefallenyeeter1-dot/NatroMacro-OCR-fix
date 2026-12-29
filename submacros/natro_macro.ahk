@@ -139,6 +139,10 @@ OnMessage(0x0020, nm_WM_SETCURSOR)
 
 ; set version identifier
 VersionID := "1.1.2"
+UpdateRepo := "thefallenyeeter1-dot/NatroMacro-OCR-fix"
+UpdateBranch := "tad-sync"
+UpdateName := "NatroMacro-OCR"
+ForkVersion := nm_ForkVersion()
 
 ;initial load warnings
 if (A_ScreenDPI != 96)
@@ -2444,82 +2448,92 @@ nm_MsgBoxIncorrectRobloxSettings()
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; AUTO-UPDATE
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-nm_AutoUpdateHandler(req)
+nm_ForkVersion()
+{
+	try
+	{
+		if RegExMatch(FileRead(A_WorkingDir "\submacros\StatMonitor.ahk"), 'version := "(\d+\.\d+\.\d+)"', &found)
+			return found[1]
+	}
+	return "0.0.0"
+}
+nm_CheckForUpdate(manual := 0)
+{
+	try AsyncHttpRequest("GET", "https://raw.githubusercontent.com/" UpdateRepo "/" UpdateBranch "/CHANGELOG.md?t=" nowUnix(), (req) => nm_AutoUpdateHandler(req, manual))
+	catch
+		if manual
+			MsgBox "Unable to check for updates!`nCheck your internet connection and try again.", "Baddie Mon Update", 0x40030 " T30"
+}
+nm_AutoUpdateHandler(req, manual := 0)
 {
 	global
-	local release, releases
+	static linkShown := 0
+	local newest
 
 	if (req.readyState != 4)
 		return
 
-	if (req.status = 200)
+	if ((req.status != 200) || !RegExMatch(req.responseText, "## v(\d+\.\d+\.\d+)", &newest))
 	{
-		; determine release channel
-
-		releases := JSON.parse(req.responseText)
-		for , release in releases
-		{
-			if (
-				release["prerelease"] = true && ReleaseChannel = "Beta"
-				|| release["prerelease"] = false
-			) && (
-				IsObject(release["assets"]) && release["assets"].Length > 0
-			) {
-				latest_release := release
-				break
-			}
-			; should only be here if latest is pre release + on stable channel
-		}
-		if !IsSet(latest_release)
-			latest_release := releases[1] ; should never happen unless we publish 30+ betas
-
-		LatestVer := Trim(latest_release["tag_name"], "v")
-		if (VerCompare(VersionID, LatestVer) < 0)
-		{
-			MainGui["ImageUpdateLink"].Visible := 1
-			VersionWidth += 16
-			MainGui["VersionText"].Move(494 - VersionWidth), MainGui["VersionText"].Redraw()
-			MainGui["ImageGitHubLink"].Move(494 - VersionWidth - 23), MainGui["ImageGitHubLink"].Redraw()
-			MainGui["ImageDiscordLink"].Move(494 - VersionWidth - 48), MainGui["ImageDiscordLink"].Redraw()
-			try MainGui["SecretButton"].Move(494-VersionWidth-104), MainGui["SecretButton"].Redraw()
-
-			if (LatestVer != IgnoreUpdateVersion)
-				nm_AutoUpdateGUI()
-		}
+		if manual
+			MsgBox "Unable to check for updates!`nCheck your internet connection and try again.", "Baddie Mon Update", 0x40030 " T30"
+		return
 	}
+
+	LatestVer := newest[1]
+	if (VerCompare(ForkVersion, LatestVer) >= 0)
+	{
+		if manual
+			MsgBox "You are up to date! (v" ForkVersion ")", "Baddie Mon Update", 0x40040 " T30"
+		return
+	}
+
+	if !linkShown
+	{
+		linkShown := 1
+		MainGui["ImageUpdateLink"].Visible := 1
+		VersionWidth += 16
+		MainGui["VersionText"].Move(494 - VersionWidth), MainGui["VersionText"].Redraw()
+		MainGui["ImageGitHubLink"].Move(494 - VersionWidth - 23), MainGui["ImageGitHubLink"].Redraw()
+		MainGui["ImageDiscordLink"].Move(494 - VersionWidth - 48), MainGui["ImageDiscordLink"].Redraw()
+		try MainGui["SecretButton"].Move(494-VersionWidth-104), MainGui["SecretButton"].Redraw()
+	}
+
+	if (manual || (LatestVer != IgnoreUpdateVersion))
+		nm_AutoUpdateGUI()
 }
 nm_AutoUpdateGUI(*)
 {
 	global
-	local size, downloads, posW, hBM, UpdateText, GuiCtrl
+	local posW, hBM, UpdateText, GuiCtrl
 	GuiClose(*){
 		if (IsSet(UpdateGui) && IsObject(UpdateGui))
 			UpdateGui.Destroy(), UpdateGui := ""
 	}
 	GuiClose()
-	UpdateGui := Gui("+AlwaysOnTop -MinimizeBox +Owner" MainGui.Hwnd, "Natro Macro Update")
+	UpdateGui := Gui("+AlwaysOnTop -MinimizeBox +Owner" MainGui.Hwnd, "Baddie Mon Update")
 	UpdateGui.OnEvent("Close", GuiClose), UpdateGui.OnEvent("Escape", GuiClose)
 	UpdateGui.SetFont("s9 cDefault Norm", "Tahoma")
-	UpdateText := UpdateGui.Add("Text", "x20 w260 +Center +BackgroundTrans", "A newer version of Natro Macro was found!`nDo you want to update now?")
+	UpdateText := UpdateGui.Add("Text", "x20 w260 +Center +BackgroundTrans", "A newer version of Baddie Mon was found!`nDo you want to update now?")
 
-	posW := TextExtent("Natro Macro v" VersionID " ⮕ v" LatestVer, UpdateText)
-	UpdateGui.Add("Text", "x" 149-posW//2 " y40 +BackgroundTrans", "Natro Macro v" VersionID " ⮕ ")
+	posW := TextExtent("Baddie Mon v" ForkVersion " ⮕ v" LatestVer, UpdateText)
+	UpdateGui.Add("Text", "x" 149-posW//2 " y40 +BackgroundTrans", "Baddie Mon v" ForkVersion " ⮕ ")
 	UpdateGui.Add("Text", "x+0 yp +c379e37 +BackgroundTrans", "v" LatestVer)
 
-	posW := TextExtent((size := Round(latest_release["assets"][1]["size"]/1048576, 2)) " MB // Downloads: " (downloads := latest_release["assets"][1]["download_count"]), UpdateText)
-	UpdateGui.Add("Text", "x" 150-posW//2 " y54 +BackgroundTrans", size " MB // Downloads: " downloads)
+	posW := TextExtent(UpdateName, UpdateText)
+	UpdateGui.Add("Text", "x" 150-posW//2 " y54 +BackgroundTrans", UpdateName)
 
-	hBM := Gdip_CreateHBITMAPFromBitmap(bitmaps["githubgui"]), UpdateGui.Add("Picture", "x76 y+1 w16 h16 +BackgroundTrans", "HBITMAP:*" hBM).OnEvent("Click", GitHubRepoLink), DllCall("DeleteObject", "ptr", hBM)
+	hBM := Gdip_CreateHBITMAPFromBitmap(bitmaps["githubgui"]), UpdateGui.Add("Picture", "x76 y+1 w16 h16 +BackgroundTrans", "HBITMAP:*" hBM).OnEvent("Click", GitHubReleaseLink), DllCall("DeleteObject", "ptr", hBM)
 	UpdateGui.Add("Text", "x+4 yp+1 c0046ee +BackgroundTrans", "Patch Notes && Updates").OnEvent("Click", GitHubReleaseLink)
 
 	UpdateGui.SetFont("s8 w700")
-	local MajorUpdate := (StrSplit(VersionID, ".")[1] < StrSplit(LatestVer, ".")[1])
+	local MajorUpdate := (StrSplit(ForkVersion, ".")[1] < StrSplit(LatestVer, ".")[1])
 	UpdateGui.Add("GroupBox", "x50 y+4 w200 h" (MajorUpdate ? 74 : 50), "Options")
 	UpdateGui.SetFont("Norm")
 	UpdateGui.Add("CheckBox", "xp+8 yp+16 Checked vCopySettings", "Copy Settings")
 	UpdateGui.Add("CheckBox", "xp+92 yp vCopyPatterns Checked" (!MajorUpdate) " Disabled" MajorUpdate, "Copy Patterns")
 	UpdateGui.Add("CheckBox", "xp-92 yp+16 vCopyPaths Checked" (!MajorUpdate) " Disabled" MajorUpdate, "Copy Paths")
-	UpdateGui.Add("CheckBox", "xp+92 yp vDeleteOld", "Delete v" VersionID)
+	UpdateGui.Add("CheckBox", "xp+92 yp vDeleteOld", "Delete v" ForkVersion)
 	if MajorUpdate
 		UpdateGui.Add("Button", "x60 y+5 w180 h18", "Why are some options disabled?").OnEvent("Click", nm_MajorUpdateHelp)
 
@@ -2574,58 +2588,23 @@ nm_NeverButton(*)
 }
 nm_UpdateButton(*)
 {
-	global latest_release, VersionID, UpdateGui
-	url := latest_release["assets"][1]["browser_download_url"]
+	global UpdateGui
+	url := "https://github.com/" UpdateRepo "/archive/refs/heads/" UpdateBranch ".zip"
 	olddir := A_WorkingDir
 	CopySettings := UpdateGui["CopySettings"].Value
 	CopyPatterns := UpdateGui["CopyPatterns"].Value
 	CopyPaths := UpdateGui["CopyPaths"].Value
 	DeleteOld := UpdateGui["DeleteOld"].Value
-	changedpaths := ""
 	UpdateGui.Destroy(), UpdateGui := ""
 
-	if (CopyPaths = 1)
-	{
-		try
-		{
-			wr := ComObject("WinHttp.WinHttpRequest.5.1")
-			wr.Open("GET", "https://api.github.com/repos/NatroTeam/NatroMacro/tags?per_page=100", 1)
-			wr.SetRequestHeader("accept", "application/vnd.github+json")
-			wr.SetRequestHeader("X-GitHub-Api-Version", "2022-11-28")
-			wr.Send()
-			wr.WaitForResponse()
-			for k,v in (tags := JSON.parse(wr.ResponseText))
-				if ((VerCompare(Trim(v["name"], "v"), VersionID) <= 0) && (base := v["name"]))
-					break
-			if !base
-				throw
-
-			wr := ComObject("WinHttp.WinHttpRequest.5.1")
-			wr.Open("GET", "https://api.github.com/repos/NatroTeam/NatroMacro/compare/" base "..." latest_release["tag_name"] , 1)
-			wr.SetRequestHeader("accept", "application/vnd.github+json")
-			wr.SetRequestHeader("X-GitHub-Api-Version", "2022-11-28")
-			wr.Send()
-			wr.WaitForResponse()
-			for k,v in (files := JSON.parse(wr.ResponseText)["files"])
-				if (SubStr(v["filename"], 1, 6) = "paths/")
-					changedpaths .= '"' SubStr(v["filename"], 7) '" '
-			changedpaths := RTrim(changedpaths)
-		}
-		catch
-		{
-			MsgBox "Unable to fetch changed paths from GitHub!`nIf you still want to update, disable 'Copy Paths' (and copy them manually) or try again later.", "Error", 0x1010 " T30"
-			return
-		}
-	}
-
-	Run '"' A_WorkingDir '\submacros\update.bat" "' url '" "' olddir '" "' CopySettings '" "' CopyPatterns '" "' CopyPaths '" "' DeleteOld '" "' changedpaths '"'
+	Run '"' A_WorkingDir '\submacros\update.bat" "' url '" "' olddir '" "' CopySettings '" "' CopyPatterns '" "' CopyPaths '" "' DeleteOld '" "' UpdateName '-v' LatestVer '"'
 	ExitApp
 }
 nm_MajorUpdateHelp(*)
 {
-	MsgBox "v" VersionID " to v" LatestVer " is a major version update.`n`n"
+	MsgBox "v" ForkVersion " to v" LatestVer " is a major version update.`n`n"
 	. "This means that backward compatibility of Paths and Patterns cannot be guaranteed, so they cannot be automatically copied.`n"
-	. "However, in Natro Macro, your Settings are guaranteed to be transferable to any new version, so that option remains enabled.`n`n"
+	. "However, your Settings are guaranteed to be transferable to any new version, so that option remains enabled.`n`n"
 	. "For more information, you can review the convention at https://semver.org/", "Major Update", 0x1040
 }
 
@@ -2676,8 +2655,7 @@ TabArr := ["Gather","Collect/Kill","Boost","Quests","Planters","Status","Setting
 (TabCtrl := MainGui.Add("Tab", "x0 y-1 w500 h240 -Wrap", TabArr)).OnEvent("Change", (*) => TabCtrl.Focus())
 SendMessage 0x1331, 0, 20, , TabCtrl ; set minimum tab width
 ; check for update
-try AsyncHttpRequest("GET", "https://api.github.com/repos/NatroTeam/NatroMacro/releases", nm_AutoUpdateHandler
-, Map("accept", "application/vnd.github+json", "X-GitHub-Api-Version", "2022-11-28"))
+nm_CheckForUpdate()
 ; open Timers
 if (TimersOpen = 1)
 	run '"' exe_path32 '" /script "' A_WorkingDir '\submacros\PlanterTimers.ahk"'
@@ -3033,10 +3011,7 @@ MainGui.Add("Text", "x456 y152", "Mins")
 (GuiCtrl := MainGui.Add("CheckBox", "x345 y171 vDisableToolUse Disabled Checked" DisableToolUse, "Disable Tool Use")).Section := "Settings", GuiCtrl.OnEvent("Click", nm_saveConfig)
 
 ;update settings
-MainGui.Add("Text", "x340 y210 w110 +BackgroundTrans", "Release Channel:")
-MainGui.Add("Text", "x443 yp w35 vReleaseChannel +BackgroundTrans +Center" , ReleaseChannel)
-MainGui.Add("Button", "xp-16 yp w12 h16 vRCLeft Disabled", "<").OnEvent("Click", nm_ReleaseChannel)
-MainGui.Add("Button", "xp+52 yp wp hp vRCRight Disabled", ">").OnEvent("Click", nm_ReleaseChannel)
+MainGui.Add("Button", "x340 y207 w150 h20 vCheckUpdates Disabled", "Check for Updates").OnEvent("Click", (*) => nm_CheckForUpdate(1))
 SetLoadingProgress(30)
 
 ;COLLECT/Kill TAB
@@ -4417,8 +4392,7 @@ nm_TabSettingsLock(){
 	MainGui["DetectedApplicationHelp"].Enabled := 0
 	MainGui["NewWalkHelp"].Enabled := 0
 	MainGui["ClaimMethodHelp"].Enabled := 0
-	MainGui["RCLeft"].Enabled := 0
-	MainGui["RCRight"].Enabled := 0
+	MainGui["CheckUpdates"].Enabled := 0
 }
 nm_TabSettingsUnLock(){
 	global
@@ -4461,8 +4435,7 @@ nm_TabSettingsUnLock(){
 	MainGui["DetectedApplicationHelp"].Enabled := 1
 	MainGui["NewWalkHelp"].Enabled := 1
 	MainGui["ClaimMethodHelp"].Enabled := 1
-	MainGui["RCLeft"].Enabled := 1
-	MainGui["RCRight"].Enabled := 1
+	MainGui["CheckUpdates"].Enabled := 1
 }
 nm_TabMiscLock(){
 	MainGui["BasicEggHatcherButton"].Enabled := 0
@@ -4515,7 +4488,7 @@ GitHubRepoLink(*){
 	Run "https://github.com/NatroTeam/NatroMacro"
 }
 GitHubReleaseLink(*){
-	Run "https://github.com/NatroTeam/NatroMacro/releases"
+	Run "https://github.com/" UpdateRepo "/blob/" UpdateBranch "/CHANGELOG.md"
 }
 nm_RunDiscord(path){
 	static cmd := Buffer(512), init := (DllCall("shlwapi\AssocQueryString", "Int",0, "Int",1, "Str","discord", "Str","open", "Ptr",cmd.Ptr, "IntP",512),
@@ -8325,30 +8298,6 @@ nm_ConvertBalloon(GuiCtrl, *){
 	MainGui["ConvertBalloon"].Text := ConvertBalloon := val[(GuiCtrl.Name = "CBRight") ? (Mod(i, l) + 1) : (Mod(l + i - 2, l) + 1)]
 	MainGui["ConvertMins"].Enabled := (ConvertBalloon = "Every")
 	IniWrite ConvertBalloon, "settings\nm_config.ini", "Settings", "ConvertBalloon"
-}
-nm_ReleaseChannel(GuiCtrl, *){
-	global ReleaseChannel
-	static val := ["Stable", "Beta"], l := val.Length
-
-	if (ReleaseChannel = "Stable"){ ; change to beta
-		if MsgBox(
-		(
-		'
-		WARNING:
-		Switching to the beta release channel may expose your macro to more bugs than normal. This can cause your macro to function unexpectedly.
-		
-		You will need to restart the macro to fetch beta updates (if any exist)
-
-		Only enable this feature if you know what you are doing!
-		'
-		), "Release Channel", 0x40031) != "Ok"
-			return
-	}
-
-	i := (ReleaseChannel = "Stable") ? 1 : 2
-
-	MainGui["ReleaseChannel"].Text := ReleaseChannel := val[(GuiCtrl.Name = "RCRight") ? (Mod(i, l) + 1) : (Mod(l + i - 2, l) + 1)]
-	IniWrite ReleaseChannel, "settings\nm_config.ini", "Settings", "ReleaseChannel"
 }
 
 ; MISC TAB
@@ -13623,7 +13572,8 @@ nm_copyDebugLog(param:="", *) {
 		return 
 		(
 			point("AHK Version", A_AhkVersion (A_AhkPath = A_WorkingDir '\submacros\AutoHotkey32.exe' ? ' (built-in)' : ' (installed)'))
-			point("Natro Version", VersionID ((VerCompare(VersionID, LatestVer) < 0) ? ' (outdated)' : ''))	
+			point("Natro Version", VersionID)
+			point("Baddie Mon Version", ForkVersion ((IsSet(LatestVer) && VerCompare(ForkVersion, LatestVer) < 0) ? ' (outdated)' : ''))	
 			point("Installation Path", path(StrReplace(A_WorkingDir, EnvGet("USERPROFILE"), '%USERPROFILE%')))
 		)
 	}
@@ -13651,7 +13601,7 @@ nm_copyDebugLog(param:="", *) {
 			checkProblem((robloxtype = RobloxTypes.Bootstrapper), 'Using custom bootstrapper (e.g. Bloxstrap), check config')
 			checkProblem((A_ScreenHeight <= 600) || (A_ScreenWidth <= 1300), 'Low screen resolution')
 			checkProblem((offsetfail ?? 0), 'Recent y-offset fail')
-			checkProblem((VerCompare(VersionID, LatestVer) < 0), 'Outdated Natro Macro version')
+			checkProblem((IsSet(LatestVer) && VerCompare(ForkVersion, LatestVer) < 0), 'Outdated Baddie Mon version')
 			checkProblem((InStr(EnvGet("SESSIONNAME"), "RDP") && remoteDesktopMinimize != 2), 'Minimizing remote desktop connection will cause Natro Macro to break')
 			checkProblem(((DllCall("GetSystemMetrics", "int", 94)) & 0x40 && DllCall("GetSystemMetrics", "int", 95) >= 2), 'Touchscreen is enabled')
 			checkProblem((robloxtype = RobloxTypes.UWP), 'Using UWP Roblox, it is currently unsupported for this Natro Macro version')

@@ -24,15 +24,45 @@ if [%1]==[] (
 
 :: download latest .zip to %temp%
 echo %cyan%Downloading %~nx1...%reset%
+if exist "%temp%\%~nx1" del /f /q "%temp%\%~nx1" >nul
 powershell -Command ""(New-Object Net.WebClient).DownloadFile('%1', '%temp%\%~nx1')""
+if not exist "%temp%\%~nx1" (
+    echo %red%Error: The update could not be downloaded.%reset%
+    echo %red%Your current version was not changed.%reset%
+    <nul set /p "=%red%Press any key to exit . . . %reset%"
+    pause >nul
+    exit
+)
 echo %cyan%Download complete^^!%reset%
 echo:
 
 :: extract from %temp%/zip to Natro Macro directory
 for %%a in ("%~2") do set "a2=%%~dpa"
 echo %purple%Extracting %~nx1...%reset%
-for /f delims^=^ EOL^= %%g in ('cscript //nologo "%~f0?.wsf" "%a2%" "%temp%\%~nx1"') do set "f=%%g"
-call set folder=%%a2%%!f!
+set "stage=%a2%_baddie_update"
+if exist "%stage%\" rd /s /q "%stage%" >nul
+md "%stage%"
+for /f delims^=^ EOL^= %%g in ('cscript //nologo "%~f0?.wsf" "%stage%" "%temp%\%~nx1"') do set "f=%%g"
+if not exist "!stage!\!f!\submacros\natro_macro.ahk" (
+    echo %red%Error: The update could not be extracted.%reset%
+    echo %red%Your current version was not changed.%reset%
+    <nul set /p "=%red%Press any key to exit . . . %reset%"
+    pause >nul
+    exit
+)
+set "folder=!a2!%~7"
+if exist "!folder!\" set "folder=!folder!-%random%"
+for /l %%i in (1,1,5) do if not exist "!folder!\" (
+    move "!stage!\!f!" "!folder!" >nul 2>&1 || timeout /t 2 >nul
+)
+if not exist "!folder!\submacros\natro_macro.ahk" (
+    echo %red%Error: The new version could not be moved into place.%reset%
+    echo %red%Your current version was not changed.%reset%
+    <nul set /p "=%red%Press any key to exit . . . %reset%"
+    pause >nul
+    exit
+)
+rd "!stage!" >nul 2>&1
 echo %purple%Extract complete^^!%reset%
 echo:
 
@@ -54,14 +84,14 @@ echo:
     :: copy patterns
     if %~4 == 1 (
         echo %blue%Copying patterns...%reset%
-        robocopy "%~2\patterns" "!folder!\patterns" /E > nul
+        robocopy "%~2\patterns" "!folder!\patterns" /E /XC /XN /XO > nul
         echo %blue%Copy complete^^!%reset%
         echo:
     )
     :: copy paths
     if %~5 == 1 (
         echo %blue%Copying paths...%reset%
-        robocopy "%~2\paths" "!folder!\paths" /E /XF %~7 > nul
+        robocopy "%~2\paths" "!folder!\paths" /E /XC /XN /XO > nul
         echo %blue%Copy complete^^!%reset%
         echo:
     )
