@@ -7748,7 +7748,7 @@ nm_GuiBackground() {
 	catch
 		return
 	text := StrReplace(StrReplace(text, '"`r`n`t`tb .= "'), '"`n`t`tb .= "')
-	imgs := [], marker := '`t`tb .= "', p := InStr(text, "`nReportBackgrounds()", true)
+	imgs := [], marker := '`t`tb := "', p := InStr(text, "`nReportBackgrounds()", true)
 	while (p && (p := InStr(text, marker, true, p))) {
 		dataPos := p + StrLen(marker), p := InStr(text, '"', true, dataPos)
 		imgs.Push([dataPos, p - dataPos])
