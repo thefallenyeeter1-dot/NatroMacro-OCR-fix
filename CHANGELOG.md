@@ -17,6 +17,18 @@ extensions). Each has its own GitHub upload set: `NatroMacro-OCR-fix-upload` (ma
 
 ---
 
+## v1.6.59 – Update button that updates from this repo
+- The macro now checks this repo for updates instead of official Natro's releases, which would have replaced the fork.
+  Each build follows its own branch: main (`NatroMacro-OCR-AutoJelly`) or tad-sync (`NatroMacro-OCR`).
+- It checks each time it starts and shows the Update window when there is a newer version. "Check for Updates" on the
+  Settings tab checks on demand; it replaces Release Channel, which only applied to official Natro releases.
+- The newest version is the top entry of the branch's CHANGELOG.md, so an update goes live when it is merged. That entry
+  must match `version` in `submacros/StatMonitor.ahk`.
+- The update installs into a new folder next to the old one and copies settings. Copy Patterns and Copy Paths bring over
+  only your own added files; files that come with the macro use the updated version.
+- `submacros/update.bat` stops without touching the old version if the download or extraction fails.
+- Versions before this one need one last manual download.
+
 ## v1.6.58 – report backgrounds in the macro window
 - The macro window now shows one of the 15 hourly report backgrounds, picked at random each time the macro starts.
 - It is a separate click-through layer at 25% strength over the window (`nm_GuiBackground` in
