@@ -17,6 +17,14 @@ extensions). Each has its own GitHub upload set: `NatroMacro-OCR-fix-upload` (ma
 
 ---
 
+## v1.6.58 – report backgrounds in the macro window
+- The macro window now shows one of the 15 hourly report backgrounds, picked at random each time the macro starts.
+- It is a separate click-through layer at 25% strength over the window (`nm_GuiBackground` in
+  `submacros/natro_macro.ahk`, both builds), so buttons, tabs and GUI themes are unchanged. It moves and minimises
+  with the window.
+- The pictures are read from `submacros/StatMonitor.ahk`, so they aren't stored twice, and new report backgrounds
+  are picked up automatically. If anything fails, the window just opens without a picture.
+
 ## v1.6.57 – Sticker Stack: read boost times over 60 minutes, ignore misreads under 15
 - Symptom: the macro went to the Sticker Stack while the boost was still active.
 - Cause: the OCR time reader threw away any boost time over 60:00, so in Detect mode the timer stayed at its old

@@ -3654,6 +3654,7 @@ nm_LockTabs(0)
 nm_setStatus("Startup", "UI")
 TabCtrl.Focus()
 MainGui.Title := "Natro Macro"
+try nm_GuiBackground()
 MainGui["StartButton"].Enabled := 1
 MainGui["PauseButton"].Enabled := 1
 MainGui["StopButton"].Enabled := 1
@@ -7740,6 +7741,42 @@ nm_guiThemeSelect(*){
 	IniWrite GuiTheme, "settings\nm_config.ini", "Settings", "GuiTheme"
 	reload
 	Sleep 10000
+}
+nm_GuiBackground() {
+	static bgGui := 0, focus := [0.33, 0.30, 0.30, 0.40, 0.35, 0.33, 0.35, 0.45, 0.33, 0.53, 0.40, 0.20, 0.30, 0.22, 0.25]
+	try text := FileRead(A_WorkingDir "\submacros\StatMonitor.ahk")
+	catch
+		return
+	text := StrReplace(StrReplace(text, '"`r`n`t`tb .= "'), '"`n`t`tb .= "')
+	imgs := [], marker := '`t`tb .= "', p := InStr(text, "`nReportBackgrounds()", true)
+	while (p && (p := InStr(text, marker, true, p))) {
+		dataPos := p + StrLen(marker), p := InStr(text, '"', true, dataPos)
+		imgs.Push([dataPos, p - dataPos])
+	}
+	WinGetClientPos &x, &y, &w, &h, MainGui
+	if (!imgs.Length || w < 1 || h < 1)
+		return
+	pick := Random(1, imgs.Length)
+	if ((pImg := Gdip_BitmapFromBase64(SubStr(text, imgs[pick]*))) <= 0)
+		return
+	iw := Gdip_GetImageWidth(pImg), ih := Gdip_GetImageHeight(pImg)
+	scale := Max(w / iw, h / ih), sw := w / scale, sh := h / scale
+	sy := Max(0, Min(ih - sh, ih * ((pick <= focus.Length) ? focus[pick] : 0.35) - sh / 2))
+	bgGui := Gui("-Caption +E0x80000 +E0x8000000 +E0x20 +ToolWindow -DPIScale +Owner" MainGui.Hwnd)
+	bgGui.Show("NA")
+	hbm := CreateDIBSection(w, h), hdc := CreateCompatibleDC(), obm := SelectObject(hdc, hbm)
+	G := Gdip_GraphicsFromHDC(hdc)
+	Gdip_SetInterpolationMode(G, 7)
+	Gdip_DrawImage(G, pImg, 0, 0, w, h, (iw - sw) / 2, sy, sw, sh)
+	UpdateLayeredWindow(bgGui.Hwnd, hdc, x, y, w, h, 64)
+	Gdip_DeleteGraphics(G), Gdip_DisposeImage(pImg)
+	SelectObject(hdc, obm), DeleteObject(hbm), DeleteDC(hdc)
+	OnMessage(0x0003, followMainGui, 255)
+
+	followMainGui(wParam, lParam, msg, hwnd) {
+		if (hwnd = MainGui.Hwnd)
+			DllCall("SetWindowPos", "Ptr", bgGui.Hwnd, "Ptr", 0, "Int", lParam << 48 >> 48, "Int", lParam << 32 >> 48, "Int", 0, "Int", 0, "UInt", 0x15)
+	}
 }
 nm_guiTransparencySet(*){
 	global GuiTransparency
