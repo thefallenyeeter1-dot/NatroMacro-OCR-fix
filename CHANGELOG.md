@@ -17,6 +17,14 @@ extensions). Each has its own GitHub upload set: `NatroMacro-OCR-fix-upload` (ma
 
 ---
 
+## v1.6.57 – Sticker Stack: read boost times over 60 minutes, ignore misreads under 15
+- Symptom: the macro went to the Sticker Stack while the boost was still active.
+- Cause: the OCR time reader threw away any boost time over 60:00, so in Detect mode the timer stayed at its old
+  value (15 minutes by default) and the macro went back far too early. It also accepted short misreads, such as
+  5:00 from 15:00.
+- Fix: nm_OCRReadTime (only used for the Sticker Stack) accepts 15:00 and up, in steps of 10 seconds. Official
+  Natro also has no 60 minute limit and requires the last digit to be 0.
+
 ## v1.6.56 – 3 new report backgrounds from the hive builder
 - Added bg13-bg15 to the hourly report backgrounds (now 15). They are bg8, bg9 and bg10 from Baddie Hive Builder;
   its bg1-bg7 are the same pictures the macro already has.
