@@ -22308,14 +22308,8 @@ ShellRun(prms*)
 ; (pBMScreen runs from 200 px left of the window centre to the right edge, and from below the top bar to the
 ; bottom, so the notification area is its right 200 px and bottom 400 px)
 nm_BalloonBlessingSeen(pBMScreen) {
-	static lastOCR := 0
 	x1 := Gdip_GetImageWidth(pBMScreen) - 200, y1 := Gdip_GetImageHeight(pBMScreen) - 400
-	if (Gdip_ImageSearch(pBMScreen, bitmaps["hiveballoon"], , x1, y1, , , 40, , 3) = 1)
-		return 1
-	if (A_TickCount - lastOCR < 1500)
-		return 0
-	lastOCR := A_TickCount
-	return nm_OCRFindPhraseIn(pBMScreen, ["blessing"], x1, y1, 0, 0, 1, 2, "honeyday")
+	return (Gdip_ImageSearch(pBMScreen, bitmaps["hiveballoon"], , x1, y1, , , 40, , 3) = 1)
 }
 ; "Keep" button of the amulet prompt; pos = "x,y" of the button in pBMScreen
 nm_KeepButtonSeen(pBMScreen, &pos) {
