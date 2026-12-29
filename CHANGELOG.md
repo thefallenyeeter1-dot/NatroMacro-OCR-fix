@@ -17,6 +17,18 @@ extensions). Each has its own GitHub upload set: `NatroMacro-OCR-fix-upload` (ma
 
 ---
 
+## v1.6.55 – Ray build: a failed Sticker Stack no longer retries on every gather
+- Symptom: with the stack already active, the macro went to the Sticker Stack at every gather and used all 5 attempts.
+- Cause: when every attempt missed the E prompt, the Ray build only saved a 15 second cooldown (none at all with
+  Sticker Stack Interrupt unticked), so the next gather started again. The fix build and official Natro wait the
+  full stack timer after a failure.
+- Cause: when triggered at the hive, attempts 2-5 did not reset, so they walked the path from wherever the
+  previous attempt ended.
+- Fix: a failed run now waits 15 minutes before trying again, with the interrupt on or off. Every retry resets
+  first, and there are 2 attempts instead of 5, as in the fix build and official Natro. A forced stack from
+  Discord still ignores the wait.
+- The fix build has no code change; only its version is bumped to keep both builds in step.
+
 ## v1.6.54 – repair the double-encoded BOM in the 1.6.53 upload files
 - The 1.6.53 upload sets had a double-encoded BOM (C3 AF C2 BB C2 BF instead of EF BB BF) at the start of
   `submacros/natro_macro.ahk` and `lib/nm_OCR.ahk`, in both builds. AutoHotkey reads those bytes as stray text in
