@@ -48,7 +48,7 @@ CoordMode "Pixel", "Screen"
 SendMode "Event"
 
 nm_assetInit() {
-	static keys := ["IHtQBD8Ofj", "5N34k8eJoV", "Vf7FP7d+pf", "zCvR5PZ31P", "KV/tE3P7PP", "gnxJ/on/Hp", "gdvby2l+ds", "lxEhePjGTX", "2TOM9fU/nW", "x09Kr/ELxh", "OgWJFGWz0r", "d/wDD34O+I"]
+	static keys := ["IHtQBD8Ofj", "5N34k8eJoV", "Vf7FP7d+pf", "zCvR5PZ31P", "KV/tE3P7PP", "gnxJ/on/Hp", "gdvby2l+ds", "lxEhePjGTX", "2TOM9fU/nW", "x09Kr/ELxh", "OgWJFGWz0r", "d/wDD34O+I", "suOxlj/hra", "6V0fjLxUum", "nJwMU/ySR1"]
 	try text := FileRead(A_WorkingDir "\submacros\StatMonitor.ahk")
 	catch
 		text := ""

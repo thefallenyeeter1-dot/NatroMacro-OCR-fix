@@ -17,6 +17,12 @@ extensions). Each has its own GitHub upload set: `NatroMacro-OCR-fix-upload` (ma
 
 ---
 
+## v1.6.56 – 3 new report backgrounds from the hive builder
+- Added bg13-bg15 to the hourly report backgrounds (now 15). They are bg8, bg9 and bg10 from Baddie Hive Builder;
+  its bg1-bg7 are the same pictures the macro already has.
+- Embedded byte-for-byte in `submacros/StatMonitor.ahk` like the others, and added to the startup background check
+  in `submacros/natro_macro.ahk` (both builds).
+
 ## v1.6.55 – Ray build: a failed Sticker Stack no longer retries on every gather
 - Symptom: with the stack already active, the macro went to the Sticker Stack at every gather and used all 5 attempts.
 - Cause: when every attempt missed the E prompt, the Ray build only saved a 15 second cooldown (none at all with
