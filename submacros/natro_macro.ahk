@@ -2414,14 +2414,14 @@ nm_ForkVersion()
 {
 	try
 	{
-		if RegExMatch(FileRead(A_WorkingDir "\submacros\StatMonitor.ahk"), 'version := "(\d+\.\d+\.\d+)"', &found)
-			return found[1]
+		if RegExMatch(FileRead(A_WorkingDir "\version.txt"), "\d+\.\d+\.\d+", &found)
+			return found[0]
 	}
 	return "0.0.0"
 }
 nm_CheckForUpdate(manual := 0)
 {
-	try AsyncHttpRequest("GET", "https://raw.githubusercontent.com/" UpdateRepo "/" UpdateBranch "/CHANGELOG.md?t=" nowUnix(), (req) => nm_AutoUpdateHandler(req, manual))
+	try AsyncHttpRequest("GET", "https://raw.githubusercontent.com/" UpdateRepo "/" UpdateBranch "/version.txt?t=" nowUnix(), (req) => nm_AutoUpdateHandler(req, manual))
 	catch
 		if manual
 			MsgBox "Unable to check for updates!`nCheck your internet connection and try again.", "Baddie Mon Update", 0x40030 " T30"
@@ -2435,7 +2435,7 @@ nm_AutoUpdateHandler(req, manual := 0)
 	if (req.readyState != 4)
 		return
 
-	if ((req.status != 200) || !RegExMatch(req.responseText, "## v(\d+\.\d+\.\d+)", &newest))
+	if ((req.status != 200) || !RegExMatch(req.responseText, "^\s*(\d+\.\d+\.\d+)\s*$", &newest))
 	{
 		if manual
 			MsgBox "Unable to check for updates!`nCheck your internet connection and try again.", "Baddie Mon Update", 0x40030 " T30"
@@ -4420,7 +4420,7 @@ GitHubRepoLink(*){
 	Run "https://github.com/NatroTeam/NatroMacro"
 }
 GitHubReleaseLink(*){
-	Run "https://github.com/" UpdateRepo "/blob/" UpdateBranch "/CHANGELOG.md"
+	Run "https://github.com/" UpdateRepo "/commits/" UpdateBranch
 }
 nm_RunDiscord(path){
 	static cmd := Buffer(512), init := (DllCall("shlwapi\AssocQueryString", "Int",0, "Int",1, "Str","discord", "Str","open", "Ptr",cmd.Ptr, "IntP",512),
