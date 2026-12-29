@@ -13868,9 +13868,9 @@ nm_StickerStackReady() {
 	if (IsSet(MainGui) && IsObject(MainGui) && !MainGui["StickerStackInterruptCheck"].Value)
 		return 0
 	if (LastStickerStackFail > 0) {
-		stackFailTimeLeft := 15 - (nowUnix() - LastStickerStackFail)
+		stackFailTimeLeft := 900 - (nowUnix() - LastStickerStackFail)
 		if (stackFailTimeLeft > 0) {
-			ToolTip "Sticker Stack: Retry " stackFailTimeLeft "s", 0, 0, 2
+			ToolTip "Sticker Stack: Retry " Floor(stackFailTimeLeft/60) "m " Mod(stackFailTimeLeft,60) "s", 0, 0, 2
 			return 0
 		}
 	}
@@ -13925,9 +13925,9 @@ nm_StickerStackInterruptEnabled() {
 	if (!StickerStackCheck || !MainGui["StickerStackInterruptCheck"].Value)
 		return 0
 	if (LastStickerStackFail > 0) {
-		stackFailTimeLeft := 15 - (nowUnix() - LastStickerStackFail)
+		stackFailTimeLeft := 900 - (nowUnix() - LastStickerStackFail)
 		if (stackFailTimeLeft > 0) {
-			ToolTip "Sticker Stack: Retry " stackFailTimeLeft "s", 0, 0, 2
+			ToolTip "Sticker Stack: Retry " Floor(stackFailTimeLeft/60) "m " Mod(stackFailTimeLeft,60) "s", 0, 0, 2
 			return 0
 		}
 	}
@@ -13969,8 +13969,6 @@ nm_HandleStickerStackInterrupt(convertAfter := 1, allowEmergencyGlitter := 0, re
 			nm_Reset(2, 2000, 0, 1)
 		}
 	} else {
-		LastStickerStackFail := nowUnix()
-		IniWrite LastStickerStackFail, "settings\nm_config.ini", "Boost", "LastStickerStackFail"
 		nm_setStatus("Failed", "Sticker Stack Failed")
 	}
 	handling := 0
@@ -16726,15 +16724,17 @@ nm_Boost(){
 	nm_toAnyBooster()
 }
 nm_StickerStack(resetBeforeTravel := 1){
-	global StickerStackCheck, LastStickerStack, StickerStackItem, StickerStackMode, StickerStackTimer, StickerStackHive, StickerStackCub, StickerStackVoucher, ForceStickerStackInterrupt, SC_E, bitmaps
+	global StickerStackCheck, LastStickerStack, LastStickerStackFail, StickerStackItem, StickerStackMode, StickerStackTimer, StickerStackHive, StickerStackCub, StickerStackVoucher, ForceStickerStackInterrupt, SC_E, bitmaps
 
 	if !((ForceStickerStackInterrupt || StickerStackCheck) && (ForceStickerStackInterrupt || (nowUnix()-LastStickerStack)>StickerStackTimer))
+		return 0
+	if (!ForceStickerStackInterrupt && (nowUnix()-LastStickerStackFail)<900)
 		return 0
 
 	stackSucceeded := 0
 	reportDuration := StickerStackTimer
-	loop 5 {
-		if (resetBeforeTravel)
+	loop 2 {
+		if (resetBeforeTravel || A_Index > 1)
 			nm_Reset(2, 2000, 0, 1)
 		nm_setStatus("Traveling", "Sticker Stack" ((A_Index > 1) ? " (Attempt " A_Index ")" : ""))
 
@@ -16840,6 +16840,10 @@ nm_StickerStack(resetBeforeTravel := 1){
 			MainGui["StickerStackTimer"].Value := StickerStackTimer
 			IniWrite StickerStackTimer, "settings\nm_config.ini", "Boost", "StickerStackTimer"
 		}
+	}
+	if (!stackSucceeded) {
+		LastStickerStackFail := nowUnix()
+		IniWrite LastStickerStackFail, "settings\nm_config.ini", "Boost", "LastStickerStackFail"
 	}
 	return stackSucceeded
 }
