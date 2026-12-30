@@ -21455,8 +21455,7 @@ nm_convert(ignoreActiveConvertState := 0, forceBalloonConvert := 0){
 				Sleep 100
 				SendInput "{" SC_E " up}"
 			}
-			if ((Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 0)
-				|| (nm_BalloonBlessingSeen(pBMScreen) && (ballooncomplete:=1))) {
+			if (Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 0) {
 				Gdip_DisposeImage(pBMScreen)
 				nm_ConvertTrace("Backpack: screen/image caused break", loopTick)
 				break
@@ -21471,31 +21470,29 @@ nm_convert(ignoreActiveConvertState := 0, forceBalloonConvert := 0){
 	if(forceBalloonConvert || (ConvertBalloon="always") || (ConvertBalloon="Every" && (nowUnix() - LastConvertBalloon)>(ConvertMins*60)) || (ConvertBalloon="Gather" && (ConvertGatherFlag=1 || (nowUnix() - LastConvertBalloon)>2700))) {
 		ConvertGatherFlag := 0
 		;balloon check
-		strikes:=0
-		while ((strikes <= 5) && (A_Index <= 50)) {
+		strikes:=0, blessingSeen:=0
+		while ((strikes <= 15) && (A_Index <= 50)) {
 			loopTick := A_TickCount
 			nm_ConvertTrace("Balloon: refresh scan start", loopTick)
 			GetRobloxClientPos(hwnd)
 			pBMScreen := Gdip_BitmapFromScreen(windowX+windowWidth//2-200 "|" windowY+offsetY+36 "|" windowWidth//2+200 "|" windowHeight-offsetY-36)
-			if ((ballooncomplete = 1) || nm_BalloonBlessingSeen(pBMScreen)) {
-				Gdip_DisposeImage(pBMScreen)
-				nm_setStatus("Converting", "Balloon Refreshed")
-				IniWrite LastConvertBalloon:=nowUnix(), "settings\nm_config.ini", "Settings", "LastConvertBalloon"
-				PostSubmacroMessage("background", 0x5554, 6, LastConvertBalloon)
-				nm_ConvertTrace("Balloon: refresh detected", loopTick)
-				if nm_HandleStickerStackInterrupt(1, 0, 0)
-					return
-				nm_ConvertTrace("Balloon: sticker stack after refresh", loopTick)
-				strikes := 10
-				break
-			}
-			if (Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) != 1)
-				strikes++
+			if nm_BalloonBlessingSeen(pBMScreen)
+				blessingSeen := 1
+			strikes := (Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 1) ? 0 : strikes + 1
 			Gdip_DisposeImage(pBMScreen)
 			Sleep 100
 			nm_ConvertTrace("Balloon: refresh scan loop", loopTick)
 		}
-		if (strikes <= 5) {
+		if (strikes > 15 && blessingSeen) {
+			nm_setStatus("Converting", "Balloon Refreshed")
+			IniWrite LastConvertBalloon:=nowUnix(), "settings\nm_config.ini", "Settings", "LastConvertBalloon"
+			PostSubmacroMessage("background", 0x5554, 6, LastConvertBalloon)
+			nm_ConvertTrace("Balloon: refresh detected", loopTick)
+			if nm_HandleStickerStackInterrupt(1, 0, 0)
+				return
+			nm_ConvertTrace("Balloon: sticker stack after refresh", loopTick)
+		}
+		if (strikes <= 15) {
 			BalloonStartTime:=nowUnix()
 			inactiveHoney:=0
 			nm_setStatus("Converting", "Balloon")
@@ -21567,7 +21564,7 @@ nm_convert(ignoreActiveConvertState := 0, forceBalloonConvert := 0){
 				blessing := nm_BalloonBlessingSeen(pBMScreen)
 				noE := (Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 0)
 				Gdip_DisposeImage(pBMScreen)
-				doneCount := (noE || blessing) ? doneCount + 1 : 0
+				doneCount := (noE || (blessing && inactiveHoney)) ? doneCount + 1 : 0
 				if (doneCount >= 3) {
 					ballooncomplete:=1
 					nm_ConvertTrace("Balloon: complete detected", loopTick)
