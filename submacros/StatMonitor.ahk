@@ -28,7 +28,7 @@ SetWorkingDir A_ScriptDir "\.."
 
 ; set version number
 fork_name := "Baddie Mon"
-version := "1.6.61"
+version := "1.6.62"
 
 bg_opacity := 0.6
 panel_alpha := 0x80
@@ -1474,7 +1474,7 @@ BuffStackWords(pBMArea, reset := 0)
 ********************************************************************/
 DetectHoney()
 {
-	global honey_values, start_honey, start_time, ocr_language, honey_rate_values, honey_rate_read, honey_current
+	global honey_values, start_honey, start_time, ocr_language, honey_rate_values, honey_rate_read, honey_current, honey_12h
 
 	; check roblox window exists
 	hwnd := GetRobloxHWND()
@@ -1495,7 +1495,7 @@ DetectHoney()
 	;   two reads agree. A reading confirmed like this is real (e.g. the first balloon convert after you spent most
 	;   of your honey before starting, which can be 10x your total), so the ballpark check below doesn't apply
 	; - an unconfirmed reading more than double / less than half the last one needs the next minute to agree
-	static lastGood := 0, pending := 0, lastGoodTick := 0, recentRates := [], liveSpent := 0
+	static lastGood := 0, pending := 0, pendingTick := 0, lastGoodTick := 0, recentRates := [], liveSpent := 0, savedHoney := HoneyLoadLast()
 	confirmed := 0
 
 	; cross-check with this minute's quick reads (every 12 s): the reading should sit within the range they
@@ -1570,12 +1570,25 @@ DetectHoney()
 	}
 
 	hardJump := current_honey && lastGood && ((current_honey > lastGood*4.0) || (current_honey < lastGood/4.0))
-	if current_honey && lastGood && ((current_honey > lastGood*2) || (current_honey < lastGood*0.5)) && (!confirmed || hardJump)
+	deepDrop := current_honey && (current_honey < (lastGood ? lastGood : savedHoney) / 1000)
+	if deepDrop || (current_honey && lastGood && ((current_honey > lastGood*2) || (current_honey < lastGood*0.5)) && (!confirmed || hardJump))
 	{
-		if pending && (current_honey <= pending*2) && (current_honey >= pending*0.5)
-			pending := 0 ; two minutes agree: it's real
+		if !(pending && (current_honey <= pending*2) && (current_honey >= pending*0.5))
+			pending := current_honey, pendingTick := A_TickCount, current_honey := 0
+		else if deepDrop && (A_TickCount - pendingTick < 240000)
+			current_honey := 0
 		else
-			pending := current_honey, current_honey := 0 ; skip this minute
+			pending := 0
+		if deepDrop && !current_honey
+			try FileAppend FormatTime(, "HH:mm:ss") "  ignored " pending ": far below the last known honey (" (lastGood ? lastGood : savedHoney) ")`n", nm_OCR_RootDir() "\tools\OCR_debug\honey_log.txt"
+	}
+	if current_honey && lastGood && (current_honey > lastGood * 1000000)
+	{
+		try FileAppend FormatTime(, "HH:mm:ss") "  starting honey " start_honey " was a misread, restarting the count from " current_honey "`n", nm_OCR_RootDir() "\tools\OCR_debug\honey_log.txt"
+		for k in (oldValues := honey_values.Clone())
+			if (oldValues[k] < current_honey / 1000)
+				honey_values.Delete(k)
+		start_honey := 0, lastGood := 0, liveSpent := 0, recentRates := []
 	}
 
 	if current_honey
@@ -1594,6 +1607,7 @@ DetectHoney()
 		if (honey_read_source = "ocr") && honey_read_strong && (honey_read_digits = String(current_honey))
 			HoneyLearn(honey_read_digits, honey_read_feats, honey_read_guess)
 		lastGood := current_honey, honey_current := current_honey, pending := 0, lastGoodTick := A_TickCount
+		try IniWrite current_honey, A_WorkingDir "\settings\honey_font.ini", "Last", "Honey"
 	}
 
 	; update honey values array and write values to ini
@@ -1609,7 +1623,13 @@ DetectHoney()
 		; which cut the first convert out of Session Honey when it happened in the first few minutes
 		; (IsSet: during the startup read itself start_honey doesn't exist yet, and reading it would throw)
 		if (!IsSet(start_honey) || !start_honey)
+		{
 			start_honey := current_honey
+			if IsSet(honey_12h)
+				for k in (old12h := honey_12h.Clone())
+					if (old12h[k] < current_honey / 1000)
+						honey_12h[k] := current_honey
+		}
 		if (FileExist("settings\nm_config.ini") && IsSet(start_time))
 		{
 			session_time := DateDiff(A_Now, start_time, "S")
@@ -1621,6 +1641,12 @@ DetectHoney()
 	}
 	else
 		return 0
+}
+HoneyLoadLast()
+{
+	try
+		return Number(IniRead(A_WorkingDir "\settings\honey_font.ini", "Last", "Honey", 0))
+	return 0
 }
 
 /********************************************************************************************************
