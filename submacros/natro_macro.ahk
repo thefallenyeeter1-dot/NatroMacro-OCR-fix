@@ -18898,8 +18898,7 @@ nm_convert(){
 				Sleep 100
 				SendInput "{" SC_E " up}"
 			}
-			if ((Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 0)
-				|| (nm_BalloonBlessingSeen(pBMScreen) && (ballooncomplete:=1))) {
+			if (Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 0) {
 				Gdip_DisposeImage(pBMScreen)
 				break
 			}
@@ -18912,24 +18911,22 @@ nm_convert(){
 	if((ConvertBalloon="always") || (ConvertBalloon="Every" && (nowUnix() - LastConvertBalloon)>(ConvertMins*60)) || (ConvertBalloon="Gather" && (ConvertGatherFlag=1 || (nowUnix() - LastConvertBalloon)>2700))) {
 		ConvertGatherFlag := 0
 		;balloon check
-		strikes:=0
-		while ((strikes <= 5) && (A_Index <= 50)) {
+		strikes:=0, blessingSeen:=0
+		while ((strikes <= 15) && (A_Index <= 50)) {
 			GetRobloxClientPos(hwnd)
 			pBMScreen := Gdip_BitmapFromScreen(windowX+windowWidth//2-200 "|" windowY+offsetY+36 "|" windowWidth//2+200 "|" windowHeight-offsetY-36)
-			if ((ballooncomplete = 1) || nm_BalloonBlessingSeen(pBMScreen)) {
-				Gdip_DisposeImage(pBMScreen)
-				nm_setStatus("Converting", "Balloon Refreshed")
-				IniWrite LastConvertBalloon:=nowUnix(), "settings\nm_config.ini", "Settings", "LastConvertBalloon"
-				PostSubmacroMessage("background", 0x5554, 6, LastConvertBalloon)
-				strikes := 10
-				break
-			}
-			if (Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) != 1)
-				strikes++
+			if nm_BalloonBlessingSeen(pBMScreen)
+				blessingSeen := 1
+			strikes := (Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 1) ? 0 : strikes + 1
 			Gdip_DisposeImage(pBMScreen)
 			Sleep 100
 		}
-		if (strikes <= 5) {
+		if (strikes > 15 && blessingSeen) {
+			nm_setStatus("Converting", "Balloon Refreshed")
+			IniWrite LastConvertBalloon:=nowUnix(), "settings\nm_config.ini", "Settings", "LastConvertBalloon"
+			PostSubmacroMessage("background", 0x5554, 6, LastConvertBalloon)
+		}
+		if (strikes <= 15) {
 			BalloonStartTime:=nowUnix()
 			inactiveHoney:=0
 			nm_setStatus("Converting", "Balloon")
@@ -18972,7 +18969,7 @@ nm_convert(){
 				blessing := nm_BalloonBlessingSeen(pBMScreen)
 				noE := (Gdip_ImageSearch(pBMScreen, bitmaps["e_button"], , , , 400, 120, 2, , 6) = 0)
 				Gdip_DisposeImage(pBMScreen)
-				doneCount := (noE || blessing) ? doneCount + 1 : 0
+				doneCount := (noE || (blessing && inactiveHoney)) ? doneCount + 1 : 0
 				if (doneCount >= 3) {
 					ballooncomplete:=1
 					break
