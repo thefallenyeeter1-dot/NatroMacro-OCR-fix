@@ -432,7 +432,7 @@ nm_OCRReadTime(pBitmap, minX := 0, name := "timer_fail") {
 			for word in line.Words
 				text .= word.Text " "
 			fixed := RegExReplace(RegExReplace(text, "[Oo]", "0"), "[lI|!]", "1")
-			if RegExMatch(fixed, "(\d{1,2})\s*[:;]\s*(\d{2})(?!\d)", &m) && (m[2] < 60) && (60*m[1] + m[2] <= 3600) {
+			if RegExMatch(fixed, "(\d{1,2})\s*[:;]\s*(\d{2})(?!\d)", &m) && (m[2] < 60) && (60*m[1] + m[2] >= 900) && (Mod(m[2], 10) = 0) {
 				secs := 60*m[1] + m[2]
 				nm_OCR_Log("time read from '" Trim(text) "' = " secs "s" (invert ? " (inverted)" : ""))
 				break 2
