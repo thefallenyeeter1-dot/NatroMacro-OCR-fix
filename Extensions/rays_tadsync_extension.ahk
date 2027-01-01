@@ -633,3 +633,6 @@ tadsync_LogBoostScan(phase, currentField := "", recentBoost := "", selectedField
 	msg := "boost-scan phase=" phase " boostChaser=" BoostChaserCheck " current=" currentField " recent=" recentBoost " selected=" selectedField
 	tadsync_BoostTrace(msg)
 }
+
+guiderot_IsAssignedGuideActive() => 0
+guiderot_GetActiveGuideField() => ""

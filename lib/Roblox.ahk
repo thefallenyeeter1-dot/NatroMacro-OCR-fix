@@ -70,6 +70,14 @@ GetYOffset(hwnd?, &fail?)
 			try WinWaitActive "ahk_id " hwnd, , 1
 			Sleep 150 ; give Roblox a moment to redraw after being brought to the front
 		}
+		GetRobloxClientPos(hwnd)
+		if ((y := nm_OffsetFromBitmap(windowX, windowY, windowWidth)) != "")
+		{
+			hRoblox := hwnd, fail := 0
+			offset := y - 14
+			nm_OCR_SaveOffset(offset, windowWidth, windowHeight)
+			return offset
+		}
 		Loop 6 ; retries cover the red vignette effect / UI still loading; passes alternate normal, inverted and wider reads
 		{
 			GetRobloxClientPos(hwnd)
