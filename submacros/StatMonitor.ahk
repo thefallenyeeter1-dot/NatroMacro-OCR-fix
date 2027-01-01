@@ -20,6 +20,7 @@ You should have received a copy of the license along with Natro Macro. If not, p
 #Include "Roblox.ahk"
 #Include "DurationFromSeconds.ahk"
 #Include "nowUnix.ahk"
+#Include "OCR.ahk"
 #Include "DigitDetection.ahk"
 
 #Warn VarUnset, Off
@@ -29,7 +30,7 @@ SetWorkingDir A_ScriptDir "\.."
 
 ; set version number
 fork_name := "Baddie Mon"
-version := "1.7.3"
+version := "1.7.4"
 
 bg_opacity := 0.6
 panel_alpha := 0x80
@@ -137,7 +138,7 @@ for k,v in Map("Windows.Globalization.Language","{9B0252AC-0C27-44F8-B792-9793FB
 }
 if (ocr_enabled = 1)
 {
-	list := ocr("ShowAvailableLanguages")
+	list := StatOCR("ShowAvailableLanguages")
 	for lang in ["ko","en-"] ; priority list
 	{
 		Loop Parse list, "`n", "`r"
@@ -154,6 +155,10 @@ if (ocr_enabled = 1)
 			msgbox "No OCR supporting languages are installed on your system! Please follow the Knowledge Base guide to install a supported language as a secondary language on Windows.", "WARNING!!", 0x1030
 }
 
+
+OCREngine := 0
+if ocr_enabled
+	try OCR.Init(), OCREngine := OCR(nm_OCR_Language() || ocr_language)
 
 ; HONEY MONITORING
 ; honey_values format: (A_Min):value
@@ -1525,6 +1530,43 @@ BuffStackWords(pBMArea, reset := 0)
 	return words
 }
 
+ReadHoneyNatro(winX, winY, winW, offsetY)
+{
+	global OCREngine, honey_read_tick, honey_read_source, honey_read_strong, honey_rate_read
+	if !OCREngine || (winW < 500)
+		return 0
+	tick := A_TickCount
+	detected := Map()
+	pBM := Gdip_BitmapFromScreen(winX + winW//2 - 241 "|" winY + offsetY "|140|36")
+	pEffect := Gdip_CreateEffect(5, -80, 30)
+	try {
+		Loop 25 {
+			index := A_Index
+			Loop 2 {
+				pBMNew := Gdip_ResizeBitmap(pBM, (A_Index = 1) ? 250 + index*20 : 750 - index*20, 36 + index*4, 2)
+				Gdip_BitmapApplyEffect(pBMNew, pEffect)
+				try text := OCREngine.ReadFromGpBitmap(pBMNew, , true)
+				finally Gdip_DisposeImage(pBMNew)
+				digits := LTrim(RegExReplace(StrReplace(StrReplace(StrReplace(StrReplace(text, "o", "0"), "i", "1"), "l", "1"), "a", "4"), "\D"), "0")
+				if (digits != "") && (StrLen(digits) <= 21)
+					detected[digits] := detected.Get(digits, 0) + 1
+			}
+		}
+	}
+	catch
+		detected.Clear()
+	Gdip_DisposeImage(pBM), Gdip_DisposeEffect(pEffect)
+	honey := 0
+	for digits, count in detected
+		if (count > 2) && (HoneyVal(digits) > honey)
+			honey := HoneyVal(digits)
+	if honey
+		honey_read_tick := tick, honey_read_source := "natro", honey_read_strong := 0, honey_rate_read := ""
+	else
+		try FileAppend FormatTime(, "HH:mm:ss") "  Natro 1.2 reader found nothing, using the fork reader`n", nm_OCR_RootDir() "\tools\OCR_debug\honey_log.txt"
+	return honey
+}
+
 /********************************************************************
 * @description: uses OCR to detect the current honey value in BSS
 * @returns: (string) current honey value or (integer) 0 on failure
@@ -1544,7 +1586,8 @@ DetectHoney()
 	; read the honey counter with OCR word positions: find the "Honey" label and take the number to its right.
 	; The area is taller than the counter so a GUI offset a few pixels off (e.g. after the Roblox font change)
 	; can't cut the digits in half, which made the old fixed-box read return things like "4".
-	current_honey := ReadHoneyCounter(windowX, windowY, windowWidth, offsetY)
+	if !(current_honey := ReadHoneyNatro(windowX, windowY, windowWidth, offsetY))
+		current_honey := ReadHoneyCounter(windowX, windowY, windowWidth, offsetY)
 	global honey_read_tick
 	readTick := honey_read_tick
 
@@ -4628,7 +4671,7 @@ CLSIDFromString(IID, &CLSID?) {
 	Return CLSID
 }
 
-ocr(file, lang := "FirstFromAvailableLanguages")
+StatOCR(file, lang := "FirstFromAvailableLanguages")
 {
 	static OcrEngineStatics, OcrEngine, MaxDimension, LanguageFactory, Language, CurrentLanguage:="", BitmapDecoderStatics, GlobalizationPreferencesStatics
 	if !IsSet(OcrEngineStatics)
