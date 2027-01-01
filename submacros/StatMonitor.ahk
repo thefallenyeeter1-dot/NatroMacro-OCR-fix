@@ -20,6 +20,7 @@ You should have received a copy of the license along with Natro Macro. If not, p
 #Include "Roblox.ahk"
 #Include "DurationFromSeconds.ahk"
 #Include "nowUnix.ahk"
+#Include "DigitDetection.ahk"
 
 #Warn VarUnset, Off
 
@@ -28,7 +29,7 @@ SetWorkingDir A_ScriptDir "\.."
 
 ; set version number
 fork_name := "Baddie Mon"
-version := "1.6.62"
+version := "1.6.63"
 
 bg_opacity := 0.6
 panel_alpha := 0x80
@@ -38,7 +39,15 @@ panel_alpha := 0x80
 ; ▰▰▰▰▰▰▰▰
 
 ; set image width and height, in pixels
-w := 6000, h := 6600
+buff_rows := [["boost",280],["haste",280],["focus",280],["bombcombo",280],["balloonaura",280],["inspire",280],["reindeerfetch",280]
+	, ["honeymark",120],["pollenmark",120],["festivemark",120]
+	, ["popstar",110],["melody",110],["bear",110],["babylove",110],["jbshare",110],["guiding",110],["beesmascheer",110]
+	, ["pinetree",250],["bamboo",250],["blueflower",250]
+	, ["snowflake",110],["cloudbuff",110],["fieldcorruption",110],["StickerStack",110]]
+buff_panel_height := 235
+for row in buff_rows
+	buff_panel_height += row[2] + 20
+w := 6000, h := 360 + 1758 + buff_panel_height + 120
 
 ; prepare graphics and template bitmap
 pToken := Gdip_Startup()
@@ -111,6 +120,7 @@ bitmaps["pBMSatisfying"] := Gdip_BitmapFromBase64("iVBORw0KGgoAAAANSUhEUgAAAEAAA
 ; other
 bitmaps["pBMNatroLogo"] := Gdip_BitmapFromBase64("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")
 #Include "%A_ScriptDir%\..\nm_image_assets\offset\bitmaps.ahk"
+#Include "%A_ScriptDir%\..\nm_image_assets\boost\bitmaps.ahk"
 
 
 
@@ -188,7 +198,7 @@ honey_12h[180] := start_honey
 ; BUFF MONITORING
 ; buff_values format: buff:{time_coefficient:value}
 (buff_values := Map()).CaseSense := 0
-for v in ["haste","melody","redboost","blueboost","whiteboost","focus","bombcombo","balloonaura","clock","jbshare","babylove","inspire","bear","pollenmark","honeymark","festivemark","popstar","comforting","motivating","satisfying","refreshing","invigorating","blessing","bloat","guiding","mondo","reindeerfetch","tideblessing","pinetree","blueflower","bamboo","snowflake","fieldcorruption", "cloudbuff"]
+for v in ["haste","melody","redboost","blueboost","whiteboost","focus","bombcombo","balloonaura","clock","jbshare","babylove","inspire","bear","pollenmark","honeymark","festivemark","popstar","comforting","motivating","satisfying","refreshing","invigorating","blessing","bloat","guiding","mondo","reindeerfetch","tideblessing","pinetree","blueflower","bamboo","snowflake","fieldcorruption","cloudbuff","beesmascheer","StickerStack"]
 	buff_values[v] := Map()
 
 ; buff_characters format: character:pBM
@@ -275,13 +285,17 @@ buff_bitmaps["pBMBearMother"] := Gdip_BitmapFromBase64("iVBORw0KGgoAAAANSUhEUgAA
 buff_bitmaps["pBMBlessing"] := Gdip_BitmapFromBase64("iVBORw0KGgoAAAANSUhEUgAAAA4AAAAMAgMAAAAv7mRJAAAACVBMVEUAAADIyjzz8/PLJx4rAAAAAXRSTlMAQObYZgAAAEdJREFUeAEBPADD/wAAgAAAAAAAgAAAACIAAAAACAAAAAAIAAAAACIAAAAAAIAAAACAAAAAAgAgAAAAAAAAAAAAAAAAVVVVUGMZA8YHWu2lAAAAAElFTkSuQmCC")
 buff_bitmaps["pBMBlessingx100"] := Gdip_BitmapFromBase64("iVBORw0KGgoAAAANSUhEUgAAABEAAAAKCAYAAABSfLWiAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAYdEVYdFNvZnR3YXJlAFBhaW50Lk5FVCA1LjEuMvu8A7YAAAC2ZVhJZklJKgAIAAAABQAaAQUAAQAAAEoAAAAbAQUAAQAAAFIAAAAoAQMAAQAAAAIAAAAxAQIAEAAAAFoAAABphwQAAQAAAGoAAAAAAAAAYAAAAAEAAABgAAAAAQAAAFBhaW50Lk5FVCA1LjEuMgADAACQBwAEAAAAMDIzMAGgAwABAAAAAQAAAAWgBAABAAAAlAAAAAAAAAACAAEAAgAEAAAAUjk4AAIABwAEAAAAMDEwMAAAAADp1fY4ytpsegAAAE5JREFUKFNj+Pz5838GCgETlAYDQgbikkcxBBsgxmCChhAD6GMILy8vI5SJFYDkGUF+QlaIHgbohmCVJxRwdAOMh45aYncJzpBAl2BgAAAooyYu5/yLnAAAAABJRU5ErkJggg==")
 
+#Include "%A_ScriptDir%\..\nm_image_assets\statmonitor\rays_bitmaps.ahk"
+try DigitDetection.init(A_ScriptDir "\..\lib\digit_detection" A_PtrSize*8 ".dll")
+sticker_stack_until := 0
+
 ; INFO FROM MAIN SCRIPT
 ; status_changes format: (A_Min*60+A_Sec+1):status_number (0 = other, 1 = gathering, 2 = converting)
 status_changes := Map()
 
 
 ; stats format: number:[string, value]
-stats := [["Total Boss Kills",0],["Total Vic Kills",0],["Total Bug Kills",0],["Total Planters",0],["Quests Done",0],["Disconnects",0]]
+stats := [["Total Boss Kills",0],["Total Vic Kills",0],["Total Bug Kills",0],["Total Planters",0],["Quests Done",0],["Disconnects",0],["Pine Tree",0],["Blue Flower",0],["Bamboo",0]]
 ; backpack_values format: A_Min*60+A_Sec:percent
 backpack_values := Map()
 
@@ -290,6 +304,7 @@ OnMessage(0x5554, SetStatus, 255)
 OnMessage(0x5555, IncrementStat, 255)
 OnMessage(0x5556, SetAbility, 255)
 OnMessage(0x5557, SetBackpack, 255)
+OnMessage(0x5559, BuffActivated, 255)
 OnMessage(0x5563, RequestReport, 255) ; ?hr / ?hourlyreport from Status.ahk
 force_report := 0, report_forced := 0
 
@@ -373,14 +388,14 @@ Send_WM_COPYDATA(postdata, "Status.ahk ahk_class AutoHotkey")
 regions := Map("honey/sec", [120,120,4080,1080]
 	, "stats", [w-1560-120,120,1560,h-240]
 	, "backpack", [120,240+1080,4080,678]
-	, "buffs", [120,360+1758,4080,h-480-1758])
+	, "buffs", [120,360+1758,4080,buff_panel_height])
 
 stat_regions := Map("lasthour", [regions["stats"][1]+100,regions["stats"][2]+100,regions["stats"][3]-200,1206]
 	, "session", [regions["stats"][1]+100,regions["stats"][2]+1406,regions["stats"][3]-200,1289]
 	, "buffs", [regions["stats"][1]+100,regions["stats"][2]+2795,regions["stats"][3]-200,720]
 	, "planters", [regions["stats"][1]+100,regions["stats"][2]+3615,regions["stats"][3]-200,495]
-	, "stats", [regions["stats"][1]+100,regions["stats"][2]+4220,regions["stats"][3]-200,620]
-	, "info", [regions["stats"][1]+100,regions["stats"][2]+4940,regions["stats"][3]-200,regions["stats"][4]-4940-100])
+	, "stats", [regions["stats"][1]+100,regions["stats"][2]+4220,regions["stats"][3]-200,875]
+	, "info", [regions["stats"][1]+100,regions["stats"][2]+5200,regions["stats"][3]-200,regions["stats"][4]-5200-100])
 
 ; draw region backgrounds (dark grey background for each region)
 for k,v in regions
@@ -404,32 +419,14 @@ Gdip_TextToGraphics(G, "BACKPACK", "s64 Center Bold cffffffff x" regions["backpa
 ; declare coordinate bounds for each graph
 graph_regions := Map("honey/sec", [regions["honey/sec"][1]+320,regions["honey/sec"][2]+130,3600,800]
 	, "backpack", [regions["backpack"][1]+320,regions["backpack"][2]+130,3600,400]
-	, "boost", [regions["buffs"][1]+320,regions["buffs"][2]+135,3600,280]
-	, "haste", [regions["buffs"][1]+320,regions["buffs"][2]+435,3600,280]
-	, "focus", [regions["buffs"][1]+320,regions["buffs"][2]+735,3600,280]
-	, "bombcombo", [regions["buffs"][1]+320,regions["buffs"][2]+1035,3600,280]
-	, "balloonaura", [regions["buffs"][1]+320,regions["buffs"][2]+1335,3600,280]
-	, "inspire", [regions["buffs"][1]+320,regions["buffs"][2]+1635,3600,280]
-	, "reindeerfetch", [regions["buffs"][1]+320,regions["buffs"][2]+1935,3600,280]
-	, "honeymark", [regions["buffs"][1]+320,regions["buffs"][2]+2235,3600,120]
-	, "pollenmark", [regions["buffs"][1]+320,regions["buffs"][2]+2375,3600,120]
-	, "festivemark", [regions["buffs"][1]+320,regions["buffs"][2]+2515,3600,120]
-	, "popstar", [regions["buffs"][1]+320,regions["buffs"][2]+2655,3600,110]
-	, "melody", [regions["buffs"][1]+320,regions["buffs"][2]+2785,3600,110]
-	, "bear", [regions["buffs"][1]+320,regions["buffs"][2]+2915,3600,110]
-	, "babylove", [regions["buffs"][1]+320,regions["buffs"][2]+3045,3600,110]
-	, "jbshare", [regions["buffs"][1]+320,regions["buffs"][2]+3175,3600,110]
-	, "guiding", [regions["buffs"][1]+320,regions["buffs"][2]+3305,3600,110]
-
-	, "blueflower", [regions["buffs"][1]+320,regions["buffs"][2]+3435,3600,120]
-	, "pinetree", [regions["buffs"][1]+320,regions["buffs"][2]+3575,3600,120]
-	, "bamboo", [regions["buffs"][1]+320,regions["buffs"][2]+3715,3600,120]
-	, "snowflake", [regions["buffs"][1]+320,regions["buffs"][2]+3845,3600,110]
-	, "fieldcorruption", [regions["buffs"][1]+320,regions["buffs"][2]+3975,3600,110]
-	, "cloudbuff", [regions["buffs"][1]+320,regions["buffs"][2]+4105,3600,110]
-
 	, "honey", [stat_regions["lasthour"][1]+200,stat_regions["lasthour"][2]+650,1080,480]
 	, "honey12h", [stat_regions["session"][1]+200,stat_regions["session"][2]+734,1080,480])
+row_y := regions["buffs"][2] + 135
+for row in buff_rows
+{
+	graph_regions[row[1]] := [regions["buffs"][1]+320, row_y, 3600, row[2]]
+	row_y += row[2] + 20
+}
 
 ; draw graph grids and axes
 pPen := Gdip_CreatePen(0x40c0c0f0, 4)
@@ -467,6 +464,8 @@ for k,v in graph_regions
 
 	if bitmaps.Has("pBM" k)
 	{
+		if (k = "cloudbuff")
+			pCloudBrush := Gdip_BrushCreateSolid(0xff9fb1c5), Gdip_FillRectangle(G, pCloudBrush, regions["buffs"][1]+75, v[2]+v[4]//2-55, 110, 110), Gdip_DeleteBrush(pCloudBrush)
 		Gdip_DrawImage(G, bitmaps["pBM" k], regions["buffs"][1]+75, v[2]+v[4]//2-55, 110, 110), Gdip_DisposeImage(bitmaps["pBM" k])
 		Gdip_DrawLine(G, pPen, v[1]-60, v[2]+v[4]+10, v[1]+v[3]+60, v[2]+v[4]+10)
 	}
@@ -598,7 +597,7 @@ Loop
 ********************************************************************************************/
 DetectBuffs()
 {
-	global buff_values, buff_characters, buff_bitmaps
+	global buff_values, buff_characters, buff_bitmaps, sticker_stack_until
 
 	; set time value
 	time_value := (60*A_Min+A_Sec)//6
@@ -626,29 +625,25 @@ DetectBuffs()
 	BuffStackWords(0, 1)
 
 	buff_colors := Map()
-	buff_colors["pinetree"]   := 0x257039
-	buff_colors["blueflower"] := 0x1558DF   
-	buff_colors["bamboo"]      := 0x51C362
 	buff_colors["snowflake"]   := 0xC7DCE1
 
 	secondary_colors := Map()
-	secondary_colors["pinetree"]   := 0x714C1C
-	secondary_colors["blueflower"] := 0xFFE23D
-	secondary_colors["bamboo"]      := 0x5D864B
 	secondary_colors["snowflake"]   := 0x36424F
 
-	for v in ["snowflake","babylove","guiding","pinetree","blueflower","bamboo"] {
-	    if (v="snowflake" || v="pinetree" || v="blueflower" || v="bamboo") {
-	        buff_values[v][i] := (v = "snowflake")
-	            ? FieldBuffPresent(pBMArea, buff_colors[v], secondary_colors[v], 5, 7, 30)
-	            : FieldBuffPresent(pBMArea, buff_colors[v], secondary_colors[v], 8, 10, 20)
+	for v in ["snowflake","babylove","guiding"] {
+	    if (v="snowflake") {
+	        buff_values[v][i] := FieldBuffPresent(pBMArea, buff_colors[v], secondary_colors[v], 5, 7, 30)
 	    } else {
 	        buff_values[v][i] := (Gdip_ImageSearch(pBMArea, buff_bitmaps["pBM" v], , , 30, , , (InStr(v,"mark") || v="guiding") ? 20 : 0, , 7) = 1)
 	    }
 	}
 
+	for v in ["pinetree","bamboo","blueflower"]
+		FieldBoostRecord(v, i, FieldBoostStacks(pBMArea, v))
+	buff_values["StickerStack"][i] := (nowUnix() < sticker_stack_until)
+
 	; basic on/off
-	for v in ["jbshare","babylove","festivemark","guiding","fieldcorruption","cloudbuff"]   {
+	for v in ["jbshare","babylove","festivemark","guiding","fieldcorruption","cloudbuff","beesmascheer"]   {
 	    if (v == "fieldcorruption") {
 			temp_val := (Gdip_ImageSearch(pBMArea, buff_bitmaps["pBM" v], , , , , , 30) = 1)
 						buff_values[v][i] := temp_val
@@ -659,7 +654,7 @@ DetectBuffs()
 					buff_values[v][i] := 0
 				}
 						} else {
-		buff_values[v][i] := (Gdip_ImageSearch(pBMArea, buff_bitmaps["pBM" v], , , 30, , , InStr(v, "mark") ? 6 : (v = "guiding") ? 10 : 0, , 7) = 1)
+		buff_values[v][i] := (Gdip_ImageSearch(pBMArea, buff_bitmaps["pBM" v], , , 30, , , InStr(v, "mark") ? 6 : (v = "guiding" || v = "beesmascheer") ? 10 : 0, , 7) = 1)
 		}
 	}
 	for v in ["cloudbuff"]
@@ -949,6 +944,51 @@ BuffTemplateRead(pBMArea, x1, y1, x2, y2, maxVal)
 	for i, k in keys
 		num .= digits[k]
 	return (num != "" && Integer(num) > 0) ? Min(Integer(num), maxVal) : ""
+}
+
+FieldBoostStacks(pBMArea, field)
+{
+	global bitmaps, buff_bitmaps
+	Loop Gdip_GetImageWidth(pBMArea)//38
+	{
+		ico := (A_Index-1)*38
+		if (Gdip_ImageSearch(pBMArea, bitmaps["boost"][field "0"], , ico, 6, ico+38, 44, 35) != 1)
+			&& (Gdip_ImageSearch(pBMArea, buff_bitmaps["pBM" field "fieldboost"], , ico, 6, ico+38, 44, 10, , 7) != 1)
+			continue
+		p := Gdip_GetPixel(pBMArea, ico, 43)
+		r := (p >> 16) & 0xff, g := (p >> 8) & 0xff, b := p & 0xff
+		if !(r >= 0xb8 && r <= 0xe1 && g >= 0xa4 && g <= 0xcd && b >= 0x3a && b <= 0x63)
+			continue
+		n := ""
+		try n := DigitDetection.ReadMultiplier(pBMArea, ico, 18, 38, 26)
+		if !(n ~= "^[2-5]$")
+			n := ReadBuffStack(pBMArea, ico, 15, ico+38, 50, 10)
+		return (n ~= "^[2-5]$") ? Integer(n) : 1
+	}
+	return 0
+}
+
+FieldBoostRecord(field, i, n)
+{
+	global buff_values
+	static state := Map()
+	if !state.Has(field)
+		state[field] := {value: 0, pending: 0, slot: 0}
+	s := state[field]
+	if (n != s.value)
+	{
+		if (n = s.pending) && s.slot
+		{
+			if (s.slot < i) && buff_values[field].Has(s.slot)
+				buff_values[field][s.slot] := n
+			s.value := n, s.slot := 0
+		}
+		else
+			s.pending := n, s.slot := i
+	}
+	else
+		s.pending := n, s.slot := 0
+	buff_values[field][i] := s.value
 }
 
 /********************************************************************************************
@@ -2901,7 +2941,7 @@ HoneyFromOCR(result, areaW)
 SendHourlyReport()
 {
 	global pBM, regions, stat_regions, honey_values, honey_12h, backpack_values, buff_values, buff_colors, status_changes, start_time, start_honey, stats, latest_boost, latest_winds, graph_regions, version, natro_version, os_version, bitmaps, ocr_enabled, ocr_language, report_forced, honey_rate_values, honey_current
-	static session_spent := 0, honey_average := 0, honey_earned := 0, convert_time := 0, gather_time := 0, other_time := 0, stats_old := [["Total Boss Kills",0],["Total Vic Kills",0],["Total Bug Kills",0],["Total Planters",0],["Quests Done",0],["Disconnects",0]]
+	static session_spent := 0, honey_average := 0, honey_earned := 0, convert_time := 0, gather_time := 0, other_time := 0, stats_old := [["Total Boss Kills",0],["Total Vic Kills",0],["Total Bug Kills",0],["Total Planters",0],["Quests Done",0],["Disconnects",0],["Pine Tree",0],["Blue Flower",0],["Bamboo",0]]
 	; a ?hr report is a snapshot: remember the hour-to-hour values so it doesn't change what the next scheduled report compares against
 	if report_forced
 		saved_statics := [honey_average, honey_earned, convert_time, gather_time, other_time]
@@ -3228,36 +3268,19 @@ SendHourlyReport()
 			Gdip_DeleteBrush(pBrush)
 
 
-			case "festivemark","popstar","melody","bear","babylove","jbshare","guiding","snowflake","cloudbuff","fieldcorruption",:
+			case "festivemark","popstar","melody","bear","babylove","jbshare","guiding","beesmascheer","snowflake","cloudbuff","fieldcorruption","StickerStack":
 			color := (k = "festivemark") ? 0xffc84335
 				: (k = "popstar") ? 0xff0096ff
 				: (k = "melody") ? 0xfff0f0f0
 				: (k = "bear") ? 0xffb26f3e
 				: (k = "babylove") ? 0xff8de4f3
 				: (k = "jbshare") ? 0xfff9ccff
-				: (k = "snowflake") ? 0xffc7dce1
+				: (k = "snowflake") ? 0xfffcfcfc
+				: (k = "beesmascheer") ? 0xff00ff00
+				: (k = "StickerStack") ? 0xffffffff
 				: (k = "fieldcorruption") ? 0xff7352ba
-				: (k = "cloudbuff") ? 0xfffefefe
+				: (k = "cloudbuff") ? 0xffd8e1ea
 				: 0xffffef8e
-
-			pBrush := Gdip_BrushCreateSolid(color-0x60000000)
-			enum := buff_values[k].__Enum()
-			enum.Call(&x2)
-			for x,y in buff_values[k]
-			{
-				if (enum.Call(&x2) = 0)
-					x2 := 600
-				(y) && Gdip_FillRectangle(G_Graph, pBrush, 4+v[3]*x//600, 4, (x2-x)*6, v[4])
-			}
-			Gdip_DeleteBrush(pBrush)
-
-			case "blueflower","pinetree","bamboo":
-			color := (k = "blueflower") ? 0xff0000ff
-				: (k = "pinetree") ? 0xff008000
-				: (k = "bamboo") ? 0xff90ee90
-				: 0xff8f4eb4
-				
-
 
 			pBrush := Gdip_BrushCreateSolid(color-0x60000000)
 			enum := buff_values[k].__Enum()
@@ -3272,7 +3295,7 @@ SendHourlyReport()
 
 
 			default:
-			max_buff := (k = "inspire") ? Max(ceil(maxX(buff_values[k])/5)*5, 5) : 10
+			max_buff := (k = "inspire") ? Max(ceil(maxX(buff_values[k])/5)*5, 5) : (k = "pinetree" || k = "bamboo" || k = "blueflower") ? 5 : 10
 			Gdip_TextToGraphics(G, "x0-" max_buff, "s44 Center Bold cffffffff x" v[1]-190 " y" v[2]+190, "Segoe UI")
 
 			total := 0
@@ -3301,9 +3324,10 @@ SendHourlyReport()
 				: (k = "balloonaura") ? 0xff3350c3
 				: (k = "inspire") ? 0xfff4ef14
 				: (k = "precision") ? 0xff8f4eb4
-				: (k = "reindeerfetch") ? 0xffcc2c2c : 0
+				: (k = "reindeerfetch") ? 0xffcc2c2c
+				: (k = "pinetree" || k = "bamboo" || k = "blueflower") ? 0xff00e027 : 0
 
-			pBrush := Gdip_BrushCreateSolid(color), Gdip_TextToGraphics(G, "x" . (count ? Round(total/count, 3) : "0.000"), "s32 Center Bold c" pBrush " x" v[1]-190 " y" v[2]+36, "Segoe UI"), Gdip_DeleteBrush(pBrush)
+			pBrush := Gdip_BrushCreateSolid(color), Gdip_TextToGraphics(G, "x" . (count ? Round(total/count, 3) : "0.000"), "s32 Center Bold c" pBrush " x" v[1]-190 " y" v[2]+v[4]//2-104, "Segoe UI"), Gdip_DeleteBrush(pBrush)
 
 			points := []
 
@@ -4502,6 +4526,13 @@ SetAbility(wParam, lParam, *){
 	static arr := ["popstar"]
 	time_value := (60*A_Min+A_Sec)//6, i := (time_value = 0) ? 600 : time_value
 	buff_values[arr[wParam]][i] := lParam
+	return 0
+}
+
+BuffActivated(wParam, lParam, *){
+	global sticker_stack_until
+	if (wParam = 17)
+		sticker_stack_until := nowUnix() + lParam*6
 	return 0
 }
 
