@@ -1,26 +1,84 @@
 ﻿#Include "%A_LineFile%\..\nm_OCR.ahk"
+nm_InventorySearch(item, direction:="down", prescroll:=0, prescrolldir:="", scrolltoend:=1, max:=70, &unread?){ ;~ item: string of item; direction: down or up; prescroll: number of scrolls before direction switch; prescrolldir: direction to prescroll, set blank for same as direction; scrolltoend: set 0 to omit scrolling to top/bottom after prescrolls; max: number of scrolls in total; unread: true if the inventory could not be read, so 0 does not mean "not owned"
+	global bitmaps
+	static hRoblox:=0, l:=0, itemClickOffset:=35
+	unread := true
 
-nm_InventorySearch(item, direction:="down", prescroll:=0, prescrolldir:="", scrolltoend:=1, max:=70){ ;~ item: string of item; direction: down or up; prescroll: number of scrolls before direction switch; prescrolldir: direction to prescroll, set blank for same as direction; scrolltoend: set 0 to omit scrolling to top/bottom after prescrolls; max: number of scrolls in total
 	nm_OpenMenu("itemmenu")
 
-	if !(hwnd := GetRobloxHWND())
+	; detect inventory end for current hwnd
+	if (hwnd := GetRobloxHWND())
+	{
+		if (hwnd != hRoblox)
+		{
+			ActivateRoblox()
+			offsetY := GetYOffset(hwnd)
+			GetRobloxClientPos(hwnd)
+			pBMScreen := Gdip_BitmapFromScreen(windowX "|" windowY+offsetY+150 "|306|" windowHeight-offsetY-150)
+
+			Loop 40
+			{
+				if (Gdip_ImageSearch(pBMScreen, bitmaps["item"], &lpos, , , 6, , 2, , 2) = 1)
+				{
+					Gdip_DisposeImage(pBMScreen)
+					l := SubStr(lpos, InStr(lpos, ",")+1)-60 ; image 20px, item 80px => y+20-80 = y-60
+					hRoblox := hwnd
+					break
+				}
+				else
+				{
+					if (A_Index = 40)
+					{
+						Gdip_DisposeImage(pBMScreen)
+						return 0
+					}
+					else
+					{
+						Sleep 50
+						Gdip_DisposeImage(pBMScreen)
+						pBMScreen := Gdip_BitmapFromScreen(windowX "|" windowY+offsetY+150 "|306|" windowHeight-offsetY-150)
+					}
+				}
+			}
+		}
+	}
+	else
 		return 0 ; no roblox
-	ActivateRoblox()
 	offsetY := GetYOffset(hwnd)
 
-	if !nm_InventoryWaitReady(hwnd, offsetY)
-		return 0
-
 	; search inventory
-	found := 0, y := 0
 	Loop max
 	{
 		ActivateRoblox()
-		if ((y := nm_InventoryLocate(item, hwnd, offsetY)) != "") {
-			found := 1
-			break ; item found
-		}
 		GetRobloxClientPos(hwnd)
+		pBMScreen := Gdip_BitmapFromScreen(windowX "|" windowY+offsetY+150 "|306|" l)
+
+		; wait for red vignette effect to disappear
+		Loop 40
+		{
+			if (Gdip_ImageSearch(pBMScreen, bitmaps["item"], , , , 6, , 2) = 1)
+				break
+			else
+			{
+				if (A_Index = 40)
+				{
+					Gdip_DisposeImage(pBMScreen)
+					return 0
+				}
+				else
+				{
+					Sleep 50
+					Gdip_DisposeImage(pBMScreen)
+					pBMScreen := Gdip_BitmapFromScreen(windowX "|" windowY+offsetY+150 "|306|" l)
+				}
+			}
+		}
+
+		if ((itemY := nm_InventoryItemY(pBMScreen, item)) != "")
+			pos := [30, offsetY + 150 + itemY + itemClickOffset]
+		Gdip_DisposeImage(pBMScreen)
+		if IsSet(pos)
+			break
 
 		switch A_Index
 		{
@@ -41,64 +99,17 @@ nm_InventorySearch(item, direction:="down", prescroll:=0, prescrolldir:="", scro
 		}
 		Sleep 500 ; wait for scroll to finish
 	}
-	if !found
-		nm_InventoryDumpFail(item, hwnd, offsetY)
-	return (found ? [30, y+190] : 0)
+	unread := false
+	return (pos ?? 0) ; return list of coordinates for dragging
 }
 
-nm_InventoryDumpFail(item, hwnd, offsetY) {
-	static last := -60001
-	if (A_TickCount - last < 60000)
-		return
-	last := A_TickCount
+nm_InventoryItemY(pBMScreen, item) {
+	global OCREngine, InventoryQueries
 	try {
-		global nm_OCR_LastInventoryResult
-		pBM := nm_InventoryCapture(hwnd, offsetY)
-		nm_OCR_ReadInventory(pBM)
-		nm_OCR_SaveDebug(pBM, nm_OCR_LastInventoryResult, "inventory_fail")
-		FileAppend "Looking for: " item " (names tried: " nm_OCR_ItemNamesText(item) ")`n", nm_OCR_RootDir() "\tools\OCR_debug\inventory_fail.txt"
-		Gdip_DisposeImage(pBM)
+		for line in OCREngine.ReadFromGpBitmap(pBMScreen).Lines
+			for query in InventoryQueries[item]
+				if StrLen(line.Text) < 25 && InStr(line.Text, query) > 0 ; the description of an item can name other items
+					return line.Y
 	}
-}
-nm_OCR_ItemNamesText(item) {
-	s := ""
-	for n in nm_OCR_ItemNames(item)
-		s .= (s ? ", " : "") n
-	return s
-}
-
-nm_InventoryCapture(hwnd, offsetY) {
-	GetRobloxClientPos(hwnd)
-	nm_InventoryMouseAway()
-	return Gdip_BitmapFromScreen(windowX "|" windowY+offsetY+150 "|306|" Max(40, windowHeight-offsetY-150))
-}
-
-nm_InventoryLocate(item, hwnd, offsetY) {
-	pBMScreen := nm_InventoryCapture(hwnd, offsetY)
-	y := nm_OCRFindItem(pBMScreen, item)
-	Gdip_DisposeImage(pBMScreen)
-	return y
-}
-
-nm_InventoryWaitReady(hwnd, offsetY, tries:=20) {
-	Loop tries
-	{
-		pBMScreen := nm_InventoryCapture(hwnd, offsetY)
-		ready := nm_OCRHasText(pBMScreen)
-		Gdip_DisposeImage(pBMScreen)
-		if ready
-			return 1
-		Sleep 100
-	}
-	return 0
-}
-
-nm_InventoryMouseAway() {
-	GetRobloxClientPos()
-	CoordMode "Mouse", "Screen"
-	MouseGetPos &mx, &my
-	if (mx >= windowX - 5) && (mx < windowX + 330) {
-		MouseMove windowX + 350, my, 0
-		Sleep 120
-	}
+	return nm_OCRFindItem(pBMScreen, item)
 }

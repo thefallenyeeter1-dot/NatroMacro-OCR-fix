@@ -897,3 +897,20 @@ nm_OCRQuestObjective(pBM, keys, exclude := "") {
 	}
 	return (best != "") ? best : "unknown"
 }
+
+nm_OCRBackupLines(pBitmap, scale := 2, invert := 0) {
+	lines := []
+	if !(result := nm_OCR_FromBitmap(pBitmap, scale, invert))
+		return lines
+	for line in result.Lines {
+		words := [], left := top := 999999, right := bottom := 0
+		for word in line.Words {
+			words.Push({Text: word.Text, X: word.x, Y: word.y, Width: word.w, Height: word.h})
+			left := Min(left, word.x), top := Min(top, word.y)
+			right := Max(right, word.x + word.w), bottom := Max(bottom, word.y + word.h)
+		}
+		if words.Length
+			lines.Push({Text: line.Text, Words: words, X: left, Y: top, Width: right - left, Height: bottom - top})
+	}
+	return lines
+}
