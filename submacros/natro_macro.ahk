@@ -29,7 +29,6 @@ You should have received a copy of the license along with Natro Macro. If not, p
 #Include "JSON.ahk"
 #Include "Roblox.ahk"
 #Include "BloomPattern.ahk"
-#Include "QuestReader.ahk"
 #Include "DurationFromSeconds.ahk"
 #Include "nowUnix.ahk"
 #Include "ErrorHandling.ahk"
@@ -20219,6 +20218,8 @@ nm_textPrompt(pBitmap, searchText, &x?, &y?, &ocr_lines?) {
 	return nm_textPromptBackup(pBitmap, searchText, &x, &y)
 }
 nm_textPromptBackup(pBitmap, searchText, &x?, &y?) {
+	if (Gdip_GetImageWidth(pBitmap) > 700 || Gdip_GetImageHeight(pBitmap) > 500)
+		return false
 	for invert in [0, 1] {
 		for line in nm_OCRBackupLines(pBitmap, nm_OCRConfig.ButtonScale, invert) {
 			if Trim(line.Text) != searchText && !RegExMatch(line.Text, "i)^\s*(yes\s+no|no\s+yes|keep\s+replace|replace\s+keep)\s*$")

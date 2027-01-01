@@ -92,7 +92,7 @@ DetectMovespeed(&s, &f, hasteCap:=0)
 	coconut_haste := (haste = 2) ? 1 : 0
 	if haste
 	{
-			haste := Min(12, DigitDetection.ReadMultiplier(pBMArea, x1, Max(0, y1-18), Min(38, windowWidth-x1), 30 - Max(0, y1-18)) || 1)
+		haste := Min(12, DigitDetection.ReadMultiplier(pBMArea, x1, Max(0, y1-18), Min(38, windowWidth-x1), 30 - Max(0, y1-18)) || 1)
 		if (haste <= 1)
 			haste := HasteStack(x1)
 	}

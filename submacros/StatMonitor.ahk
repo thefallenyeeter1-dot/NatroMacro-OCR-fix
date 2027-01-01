@@ -28,7 +28,7 @@ SetWorkingDir A_ScriptDir "\.."
 
 ; set version number
 fork_name := "Baddie Mon"
-version := "1.7.0"
+version := "1.7.1"
 
 bg_opacity := 0.6
 panel_alpha := 0x80
