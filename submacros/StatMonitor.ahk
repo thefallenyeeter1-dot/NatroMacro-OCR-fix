@@ -29,7 +29,7 @@ SetWorkingDir A_ScriptDir "\.."
 
 ; set version number
 fork_name := "Baddie Mon"
-version := "1.6.63"
+version := "1.6.64"
 
 bg_opacity := 0.6
 panel_alpha := 0x80
@@ -44,17 +44,7 @@ buff_rows := [["boost",280],["haste",280],["focus",280],["bombcombo",280],["ball
 	, ["popstar",110],["melody",110],["bear",110],["babylove",110],["jbshare",110],["guiding",110],["beesmascheer",110]
 	, ["pinetree",250],["bamboo",250],["blueflower",250]
 	, ["snowflake",110],["cloudbuff",110],["fieldcorruption",110],["StickerStack",110]]
-buff_panel_height := 235
-for row in buff_rows
-	buff_panel_height += row[2] + 20
-w := 6000, h := 360 + 1758 + buff_panel_height + 120
-
-; prepare graphics and template bitmap
 pToken := Gdip_Startup()
-pBM := Gdip_CreateBitmap(w, h)
-G := Gdip_GraphicsFromImage(pBM)
-Gdip_SetSmoothingMode(G, 4)
-Gdip_SetInterpolationMode(G, 7)
 
 
 ; IMAGE ASSETS
@@ -384,107 +374,136 @@ Send_WM_COPYDATA(postdata, "Status.ahk ahk_class AutoHotkey")
 ; DRAW REGIONS
 ; draw background (fill with rounded dark grey rectangle)
 
-; regions format: region_name:[x,y,w,h]
-regions := Map("honey/sec", [120,120,4080,1080]
-	, "stats", [w-1560-120,120,1560,h-240]
-	, "backpack", [120,240+1080,4080,678]
-	, "buffs", [120,360+1758,4080,buff_panel_height])
-
-stat_regions := Map("lasthour", [regions["stats"][1]+100,regions["stats"][2]+100,regions["stats"][3]-200,1206]
-	, "session", [regions["stats"][1]+100,regions["stats"][2]+1406,regions["stats"][3]-200,1289]
-	, "buffs", [regions["stats"][1]+100,regions["stats"][2]+2795,regions["stats"][3]-200,720]
-	, "planters", [regions["stats"][1]+100,regions["stats"][2]+3615,regions["stats"][3]-200,495]
-	, "stats", [regions["stats"][1]+100,regions["stats"][2]+4220,regions["stats"][3]-200,875]
-	, "info", [regions["stats"][1]+100,regions["stats"][2]+5200,regions["stats"][3]-200,regions["stats"][4]-5200-100])
-
-; draw region backgrounds (dark grey background for each region)
-for k,v in regions
+BuildReportTemplate()
 {
-	pPen := Gdip_CreatePen(0xff282628, 10), Gdip_DrawRoundedRectangle(G, pPen, v[1], v[2], v[3], v[4], 20), Gdip_DeletePen(pPen)
-	pBrush := Gdip_BrushCreateSolid((panel_alpha << 24) | 0x201e20), Gdip_FillRoundedRectangle(G, pBrush, v[1], v[2], v[3], v[4], 20), Gdip_DeleteBrush(pBrush)
-}
-for k,v in stat_regions
-{
-	pPen := Gdip_CreatePen(0xff353335, 10), Gdip_DrawRoundedRectangle(G, pPen, v[1], v[2], v[3], v[4], 20), Gdip_DeletePen(pPen)
-	pBrush := Gdip_BrushCreateSolid((panel_alpha << 24) | 0x2c2a2c), Gdip_FillRoundedRectangle(G, pBrush, v[1], v[2], v[3], v[4], 20), Gdip_DeleteBrush(pBrush)
-}
-
-; draw region titles
-Gdip_TextToGraphics(G, "HONEY/SEC", "s64 Center Bold cffffffff x" regions["honey/sec"][1] " y" regions["honey/sec"][2]+16, "Segoe UI", regions["honey/sec"][3])
-Gdip_TextToGraphics(G, "BUFF UPTIME", "s64 Center Bold cffffffff x" regions["buffs"][1] " y" regions["buffs"][2]+16, "Segoe UI", regions["buffs"][3])
-Gdip_TextToGraphics(G, "BACKPACK", "s64 Center Bold cffffffff x" regions["backpack"][1] " y" regions["backpack"][2]+16, "Segoe UI", regions["backpack"][3])
-
-
-; DRAW GRAPHS AND OTHER ASSETS
-; declare coordinate bounds for each graph
-graph_regions := Map("honey/sec", [regions["honey/sec"][1]+320,regions["honey/sec"][2]+130,3600,800]
-	, "backpack", [regions["backpack"][1]+320,regions["backpack"][2]+130,3600,400]
-	, "honey", [stat_regions["lasthour"][1]+200,stat_regions["lasthour"][2]+650,1080,480]
-	, "honey12h", [stat_regions["session"][1]+200,stat_regions["session"][2]+734,1080,480])
-row_y := regions["buffs"][2] + 135
-for row in buff_rows
-{
-	graph_regions[row[1]] := [regions["buffs"][1]+320, row_y, 3600, row[2]]
-	row_y += row[2] + 20
-}
-
-; draw graph grids and axes
-pPen := Gdip_CreatePen(0x40c0c0f0, 4)
-Loop 61
-{
-	n := (Mod(A_Index, 10) = 1) ? 45 : 25
-	Gdip_DrawLine(G, pPen, graph_regions["honey/sec"][1]+graph_regions["honey/sec"][3]*(A_Index-1)//60, graph_regions["honey/sec"][2]+graph_regions["honey/sec"][4]+20, graph_regions["honey/sec"][1]+graph_regions["honey/sec"][3]*(A_Index-1)//60, graph_regions["honey/sec"][2]+graph_regions["honey/sec"][4]+20+n)
-	Gdip_DrawLine(G, pPen, graph_regions["backpack"][1]+graph_regions["backpack"][3]*(A_Index-1)//60, graph_regions["backpack"][2]+graph_regions["backpack"][4]+20, graph_regions["backpack"][1]+graph_regions["backpack"][3]*(A_Index-1)//60, graph_regions["backpack"][2]+graph_regions["backpack"][4]+20+n)
-	Gdip_DrawLine(G, pPen, graph_regions["boost"][1]+graph_regions["boost"][3]*(A_Index-1)//60, regions["buffs"][2]+regions["buffs"][4]-125, graph_regions["boost"][1]+graph_regions["boost"][3]*(A_Index-1)//60, regions["buffs"][2]+regions["buffs"][4]-125+n)
-
-	if (Mod(A_Index, 10) = 1)
+	global pBM, regions, stat_regions, graph_regions
+	rows := [], buff_panel_height := 235
+	for row in buff_rows
 	{
-		i := A_Index
-		for k,v in graph_regions
-			Gdip_DrawLine(G, pPen, v[1]+v[3]*(i-1)//60, v[2], v[1]+v[3]*(i-1)//60, v[2]+v[4])
+		if (row[1] = "pinetree" || row[1] = "bamboo" || row[1] = "blueflower")
+		{
+			boosted := 0
+			for k,v in buff_values[row[1]]
+				if (v > 0)
+					boosted := 1
+			if !boosted
+				continue
+		}
+		rows.Push(row), buff_panel_height += row[2] + 20
+	}
+	row_gap := 20 + Max(0, 4522 - buff_panel_height)//(rows.Length - 1)
+	buff_panel_height := Max(buff_panel_height, 4522)
+	w := 6000, h := 360 + 1758 + buff_panel_height + 120
+
+	if IsSet(pBM)
+		Gdip_DisposeImage(pBM)
+	pBM := Gdip_CreateBitmap(w, h)
+	G := Gdip_GraphicsFromImage(pBM)
+	Gdip_SetSmoothingMode(G, 4)
+	Gdip_SetInterpolationMode(G, 7)
+
+	; regions format: region_name:[x,y,w,h]
+	regions := Map("honey/sec", [120,120,4080,1080]
+		, "stats", [w-1560-120,120,1560,h-240]
+		, "backpack", [120,240+1080,4080,678]
+		, "buffs", [120,360+1758,4080,buff_panel_height])
+
+	stat_regions := Map("lasthour", [regions["stats"][1]+100,regions["stats"][2]+100,regions["stats"][3]-200,1206]
+		, "session", [regions["stats"][1]+100,regions["stats"][2]+1406,regions["stats"][3]-200,1289]
+		, "buffs", [regions["stats"][1]+100,regions["stats"][2]+2795,regions["stats"][3]-200,720]
+		, "planters", [regions["stats"][1]+100,regions["stats"][2]+3615,regions["stats"][3]-200,495]
+		, "stats", [regions["stats"][1]+100,regions["stats"][2]+4220,regions["stats"][3]-200,875]
+		, "info", [regions["stats"][1]+100,regions["stats"][2]+5200,regions["stats"][3]-200,regions["stats"][4]-5200-100])
+
+	; draw region backgrounds (dark grey background for each region)
+	for k,v in regions
+	{
+		pPen := Gdip_CreatePen(0xff282628, 10), Gdip_DrawRoundedRectangle(G, pPen, v[1], v[2], v[3], v[4], 20), Gdip_DeletePen(pPen)
+		pBrush := Gdip_BrushCreateSolid((panel_alpha << 24) | 0x201e20), Gdip_FillRoundedRectangle(G, pBrush, v[1], v[2], v[3], v[4], 20), Gdip_DeleteBrush(pBrush)
+	}
+	for k,v in stat_regions
+	{
+		pPen := Gdip_CreatePen(0xff353335, 10), Gdip_DrawRoundedRectangle(G, pPen, v[1], v[2], v[3], v[4], 20), Gdip_DeletePen(pPen)
+		pBrush := Gdip_BrushCreateSolid((panel_alpha << 24) | 0x2c2a2c), Gdip_FillRoundedRectangle(G, pBrush, v[1], v[2], v[3], v[4], 20), Gdip_DeleteBrush(pBrush)
 	}
 
-	if (A_Index < 5 && A_Index > 1)
-		y := regions["honey/sec"][2]+130+(regions["honey/sec"][4]-280)*(A_Index-1)//4, Gdip_DrawLine(G, pPen, regions["honey/sec"][1]+260, y, regions["honey/sec"][1]+regions["honey/sec"][3]-100, y)
-}
-for k,v in graph_regions
-{
-	if ((v[4] = 280) || (v[4] = 400))
-		Gdip_DrawLine(G, pPen, v[1]-60, v[2]+v[4]//2, v[1]+v[3]+60, v[2]+v[4]//2)
-	else if (v[4] = 480)
-		Loop 3
-			Gdip_DrawLine(G, pPen, v[1]-60, v[2]+v[4]*A_Index//4, v[1]+v[3]+60, v[2]+v[4]*A_Index//4)
-}
+	; draw region titles
+	Gdip_TextToGraphics(G, "HONEY/SEC", "s64 Center Bold cffffffff x" regions["honey/sec"][1] " y" regions["honey/sec"][2]+16, "Segoe UI", regions["honey/sec"][3])
+	Gdip_TextToGraphics(G, "BUFF UPTIME", "s64 Center Bold cffffffff x" regions["buffs"][1] " y" regions["buffs"][2]+16, "Segoe UI", regions["buffs"][3])
+	Gdip_TextToGraphics(G, "BACKPACK", "s64 Center Bold cffffffff x" regions["backpack"][1] " y" regions["backpack"][2]+16, "Segoe UI", regions["backpack"][3])
 
-; draw buff images and graph backgrounds
-pBrush := Gdip_BrushCreateSolid(0x80141414)
-for k,v in graph_regions
-{
-	Gdip_FillRectangle(G, pBrush, v[1]-60, v[2], v[3]+120, v[4])
 
-	if bitmaps.Has("pBM" k)
+	; DRAW GRAPHS AND OTHER ASSETS
+	; declare coordinate bounds for each graph
+	graph_regions := Map("honey/sec", [regions["honey/sec"][1]+320,regions["honey/sec"][2]+130,3600,800]
+		, "backpack", [regions["backpack"][1]+320,regions["backpack"][2]+130,3600,400]
+		, "honey", [stat_regions["lasthour"][1]+200,stat_regions["lasthour"][2]+650,1080,480]
+		, "honey12h", [stat_regions["session"][1]+200,stat_regions["session"][2]+734,1080,480])
+	row_y := regions["buffs"][2] + 135
+	for row in rows
 	{
-		if (k = "cloudbuff")
-			pCloudBrush := Gdip_BrushCreateSolid(0xff9fb1c5), Gdip_FillRectangle(G, pCloudBrush, regions["buffs"][1]+75, v[2]+v[4]//2-55, 110, 110), Gdip_DeleteBrush(pCloudBrush)
-		Gdip_DrawImage(G, bitmaps["pBM" k], regions["buffs"][1]+75, v[2]+v[4]//2-55, 110, 110), Gdip_DisposeImage(bitmaps["pBM" k])
-		Gdip_DrawLine(G, pPen, v[1]-60, v[2]+v[4]+10, v[1]+v[3]+60, v[2]+v[4]+10)
+		graph_regions[row[1]] := [regions["buffs"][1]+320, row_y, 3600, row[2]]
+		row_y += row[2] + row_gap
 	}
-}
-Gdip_DeleteBrush(pBrush), Gdip_DeletePen(pPen)
-if (ocr_enabled = 0)
-{
-	pBrush := Gdip_BrushCreateSolid(0x40cc0000)
-	for k,v in ["honey/sec","honey","honey12h"]
-		Gdip_FillRectangle(G, pBrush, graph_regions[v][1], graph_regions[v][2], graph_regions[v][3], graph_regions[v][4])
-	Gdip_DeleteBrush(pBrush)
-}
 
-; draw static buff images
-for k,v in ["clock","blessing","bloat","tideblessing","mondo"]
-	Gdip_DrawImage(G, bitmaps["pBM" v], stat_regions["buffs"][1]+48+(A_Index-1)*(stat_regions["buffs"][3]-96-220)/4, stat_regions["buffs"][2]+124, 220, 220), Gdip_DisposeImage(bitmaps["pBM" v])
+	; draw graph grids and axes
+	pPen := Gdip_CreatePen(0x40c0c0f0, 4)
+	Loop 61
+	{
+		n := (Mod(A_Index, 10) = 1) ? 45 : 25
+		Gdip_DrawLine(G, pPen, graph_regions["honey/sec"][1]+graph_regions["honey/sec"][3]*(A_Index-1)//60, graph_regions["honey/sec"][2]+graph_regions["honey/sec"][4]+20, graph_regions["honey/sec"][1]+graph_regions["honey/sec"][3]*(A_Index-1)//60, graph_regions["honey/sec"][2]+graph_regions["honey/sec"][4]+20+n)
+		Gdip_DrawLine(G, pPen, graph_regions["backpack"][1]+graph_regions["backpack"][3]*(A_Index-1)//60, graph_regions["backpack"][2]+graph_regions["backpack"][4]+20, graph_regions["backpack"][1]+graph_regions["backpack"][3]*(A_Index-1)//60, graph_regions["backpack"][2]+graph_regions["backpack"][4]+20+n)
+		Gdip_DrawLine(G, pPen, graph_regions["boost"][1]+graph_regions["boost"][3]*(A_Index-1)//60, regions["buffs"][2]+regions["buffs"][4]-125, graph_regions["boost"][1]+graph_regions["boost"][3]*(A_Index-1)//60, regions["buffs"][2]+regions["buffs"][4]-125+n)
 
-; leave pBM as final graph template
-Gdip_DeleteGraphics(G)
+		if (Mod(A_Index, 10) = 1)
+		{
+			i := A_Index
+			for k,v in graph_regions
+				Gdip_DrawLine(G, pPen, v[1]+v[3]*(i-1)//60, v[2], v[1]+v[3]*(i-1)//60, v[2]+v[4])
+		}
+
+		if (A_Index < 5 && A_Index > 1)
+			y := regions["honey/sec"][2]+130+(regions["honey/sec"][4]-280)*(A_Index-1)//4, Gdip_DrawLine(G, pPen, regions["honey/sec"][1]+260, y, regions["honey/sec"][1]+regions["honey/sec"][3]-100, y)
+	}
+	for k,v in graph_regions
+	{
+		if ((v[4] = 280) || (v[4] = 400))
+			Gdip_DrawLine(G, pPen, v[1]-60, v[2]+v[4]//2, v[1]+v[3]+60, v[2]+v[4]//2)
+		else if (v[4] = 480)
+			Loop 3
+				Gdip_DrawLine(G, pPen, v[1]-60, v[2]+v[4]*A_Index//4, v[1]+v[3]+60, v[2]+v[4]*A_Index//4)
+	}
+
+	; draw buff images and graph backgrounds
+	pBrush := Gdip_BrushCreateSolid(0x80141414)
+	for k,v in graph_regions
+	{
+		Gdip_FillRectangle(G, pBrush, v[1]-60, v[2], v[3]+120, v[4])
+
+		if bitmaps.Has("pBM" k)
+		{
+			if (k = "cloudbuff")
+				pCloudBrush := Gdip_BrushCreateSolid(0xff9fb1c5), Gdip_FillRectangle(G, pCloudBrush, regions["buffs"][1]+75, v[2]+v[4]//2-55, 110, 110), Gdip_DeleteBrush(pCloudBrush)
+			Gdip_DrawImage(G, bitmaps["pBM" k], regions["buffs"][1]+75, v[2]+v[4]//2-55, 110, 110)
+			Gdip_DrawLine(G, pPen, v[1]-60, v[2]+v[4]+10, v[1]+v[3]+60, v[2]+v[4]+10)
+		}
+	}
+	Gdip_DeleteBrush(pBrush), Gdip_DeletePen(pPen)
+	if (ocr_enabled = 0)
+	{
+		pBrush := Gdip_BrushCreateSolid(0x40cc0000)
+		for k,v in ["honey/sec","honey","honey12h"]
+			Gdip_FillRectangle(G, pBrush, graph_regions[v][1], graph_regions[v][2], graph_regions[v][3], graph_regions[v][4])
+		Gdip_DeleteBrush(pBrush)
+	}
+
+	; draw static buff images
+	for k,v in ["clock","blessing","bloat","tideblessing","mondo"]
+		Gdip_DrawImage(G, bitmaps["pBM" v], stat_regions["buffs"][1]+48+(A_Index-1)*(stat_regions["buffs"][3]-96-220)/4, stat_regions["buffs"][2]+124, 220, 220)
+
+	; leave pBM as final graph template
+	Gdip_DeleteGraphics(G)
+}
 
 ; ▰▰▰▰
 ; TESTING
@@ -3064,6 +3083,7 @@ SendHourlyReport()
 		times_12h.InsertAt(1, FormatTime(time, "HH:mm")), time := DateAdd(time, -2, "h")
 
 	; create report bitmap and graphics
+	BuildReportTemplate()
 	pBMReport := Gdip_CreateBitmap(Gdip_GetImageWidth(pBM), Gdip_GetImageHeight(pBM))
 	G := Gdip_GraphicsFromImage(pBMReport)
 	Gdip_SetSmoothingMode(G, 4)
