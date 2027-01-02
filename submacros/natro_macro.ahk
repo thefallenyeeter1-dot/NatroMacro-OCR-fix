@@ -16888,6 +16888,7 @@ nm_toBooster(location){
 				LastBlueBoostUse := nowUnix()
 				IniWrite LastBlueBoostUse, "settings\nm_config.ini", "Boost", "LastBlueBoostUse"
 				nm_ClearPreGlitterState()
+				nm_ClearBoostLeaseState()
 				GatherFieldBoostedStart := LastBlueBoostUse
 				IniWrite CurrentField, "settings\nm_config.ini", "Boost", "LastBoostedField"
 				IniWrite GatherFieldBoostedStart, "settings\nm_config.ini", "Boost", "LastBoostedTime"
@@ -16905,6 +16906,7 @@ nm_toBooster(location){
 				{
 					nm_setStatus("Boosted", v), RecentFBoost := v, tadsync_LogBoosterDetected(location, v)
 					boostDetectedAt := nowUnix()
+					nm_ClearBoostLeaseState()
 					GatherFieldBoostedStart := boostDetectedAt
 					IniWrite(v, "settings\nm_config.ini", "Boost", "LastBoostedField")
 					IniWrite(boostDetectedAt, "settings\nm_config.ini", "Boost", "LastBoostedTime")
@@ -20483,6 +20485,14 @@ nm_GoGather(){
 		return
 	}
 
+	if (PFieldBoosted && !youDied && (interruptReason != "Disconnect") && (nowUnix()-GatherFieldBoostedStart)>780 && (nowUnix()-GatherFieldBoostedStart)<900 && (nowUnix()-LastGlitter)>900 && GlitterKey!="none" && (fieldOverrideReason="None" || fieldOverrideReason="Boost")) {
+		nm_SpamGlitterKey()
+		LastGlitter:=nowUnix()
+		IniWrite LastGlitter, "settings\nm_config.ini", "Boost", "LastGlitter"
+		nm_DebugGlitterPress("Leaving Field", FieldName)
+		nm_setStatus("Boosted", "Glitter: Leaving Field")
+	}
+
 	; set gather ended status
 	gatherDuration := DurationFromSeconds(nowUnix()-gatherStart, "mm:ss")
 	nm_setStatus("Gathering", "Ended`nTime " gatherDuration " - " (interruptReason ? (InStr(interruptReason, "Backpack exceeds") ? "Bag Limit" : interruptReason) : "Time Limit") " - Return: " FieldReturnType)
@@ -23334,7 +23344,7 @@ start(*){
 	global RileyScorpions:=0
 	global RileyAll:=0
 	global GatherFieldBoosted:=0
-	global GatherFieldBoostedStart:=nowUnix()-3600
+	global GatherFieldBoostedStart:=Max(nowUnix()-3600, IniRead("settings\nm_config.ini", "Boost", "LastBoostedTime", 0) || 0)
 	global ConvertGatherFlag:=0
 	global SkipBoostStickerStackUntil:=0
 	CurrentField := MainGui["CurrentField"].Text
